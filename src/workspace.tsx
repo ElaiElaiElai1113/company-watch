@@ -1,0 +1,489 @@
+import { useState, useEffect, useRef, type ReactNode } from "react";
+import {
+  Radar,
+  Plus,
+  Upload,
+  ArrowUpRight,
+  Search,
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  NotebookPen,
+} from "lucide-react";
+import type { Lead, Preview } from "../server/leads.ts";
+import "./workspace.css";
+type Report = Preview & { existing: boolean[] };
+type Result = { items: Lead[]; added: number };
+export async function request<T = Result>(
+  op: string,
+  data?: unknown,
+  selected?: number[],
+): Promise<T> {
+  const response = await fetch("/api/workspace", {
+    method: "POST",
+    headers: {
+      "X-Watch-Action": "1",
+      "X-Workspace": document.documentElement.dataset.token!,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ op, data, selected }),
+  });
+  if (!response.ok)
+    throw Error(
+      response.status === 409
+        ? "Another edit was saved. Copy your changes and reload."
+        : response.status === 400
+          ? "Check the report, dates and public HTTPS links. Paused sources cannot be added."
+          : "Workspace unavailable. Check the server and try again.",
+    );
+  return response.json();
+}
+const when = (v?: string | null) => v?.slice(0, 10) || "Undated";
+function Starter({ open }: { open: (v: string) => void }) {
+  return (
+    <div className="starter">
+      <div>
+        <div className="eyebrow">
+          <NotebookPen /> First steps
+        </div>
+        <h2>Start with one company.</h2>
+        <p>
+          Save a public page, then check whether the team welcomes applications.
+          You can return to your notes any time.
+        </p>
+        <button className="primary" onClick={() => open("add")}>
+          Add your first company <ArrowRight />
+        </button>
+      </div>
+      <ol>
+        {[
+          "Find the official careers page",
+          "Check the role or invitation",
+          "Record what to verify next",
+        ].map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+export function Workspace({ feeds }: { feeds: ReactNode }) {
+  const [items, set] = useState<Lead[]>([]),
+    [panel, open] = useState(""),
+    [active, select] = useState(""),
+    [archived, archive] = useState(false),
+    [search, find] = useState("");
+  const [busy, wait] = useState(true),
+    [error, fail] = useState(""),
+    [notice, say] = useState(""),
+    [loaded, ready] = useState(false);
+  const [report, show] = useState<Report>(),
+    [selected, pick] = useState<number[]>([]);
+  const source = useRef<unknown>(null);
+  const area = useRef<HTMLHeadingElement>(null);
+  async function run(job: () => Promise<void>) {
+    wait(true);
+    fail("");
+    say("");
+    try {
+      await job();
+    } catch (e) {
+      fail(
+        e instanceof TypeError
+          ? "Connection lost. Try again."
+          : e instanceof Error
+            ? e.message
+            : "Please try again.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  function reload() {
+    void run(async () => {
+      set((await request("list")).items);
+      ready(true);
+    });
+  }
+  useEffect(reload, []);
+  useEffect(() => {
+    if (panel) area.current?.focus();
+  }, [panel, active]);
+  function navigate(v: string) {
+    open(v);
+    fail("");
+    say("");
+    show(undefined);
+    source.current = null;
+  }
+  function save(op: string, data: unknown) {
+    void run(async () => {
+      const result = await request(op, data, selected);
+      set(result.items);
+      if (op !== "edit") {
+        archive(false);
+        find("");
+        select(result.items[0]?.id ?? "");
+        navigate("");
+        say(
+          result.added
+            ? result.added + " added for research."
+            : "Already saved. Check dismissed items too.",
+        );
+      } else {
+        const updated = result.items.find((x) => x.id === active)!;
+        if (updated.dismissed !== archived) {
+          navigate("");
+          say(
+            updated.dismissed
+              ? "Moved to Dismissed. Restore it there."
+              : "Restored to Research.",
+          );
+        } else say("Saved locally.");
+      }
+    });
+  }
+  const filtered = items.filter(
+    (e) =>
+      e.dismissed === archived &&
+      [e.company, e.title, e.note]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+  );
+  const groups = new Map<string, Lead[]>();
+  for (const e of filtered)
+    groups.set(e.company, [...(groups.get(e.company) || []), e]);
+  const current = filtered.find((e) => e.id === active) ?? filtered[0];
+  const toolbar = (
+    <div className="actions">
+      <button onClick={() => navigate("import")} disabled={busy}>
+        <Upload /> Import report
+      </button>
+      <button
+        className="primary"
+        onClick={() => navigate("add")}
+        disabled={busy}
+      >
+        <Plus /> Add company
+      </button>
+    </div>
+  );
+  if (panel === "feeds")
+    return (
+      <>
+        <button className="feedreturn" onClick={() => navigate("")}>
+          <ArrowLeft /> Employers
+        </button>
+        {feeds}
+      </>
+    );
+  return (
+    <>
+      <header>
+        <div className="wrap bar">
+          <div className="brand">
+            <Radar />
+            Company Watch
+          </div>
+          <button disabled={busy} onClick={() => navigate("feeds")}>
+            Feed inbox <ArrowRight />
+          </button>
+        </div>
+      </header>
+      <main className={"wrap career " + (panel === "detail" ? "reading" : "")}>
+        <div className="intro">
+          <div>
+            <div className="eyebrow">Private workspace</div>
+            <h1>Employers</h1>
+            <p>Keep track of opportunities and the evidence behind them.</p>
+          </div>
+          {!panel || panel === "detail" ? toolbar : null}
+        </div>
+        {panel && (
+          <button
+            className="quiet"
+            disabled={busy}
+            onClick={() => navigate("")}
+          >
+            <ArrowLeft /> Back to employers
+          </button>
+        )}
+        <div role="status" className="message">
+          {busy ? "Working…" : notice || "Research only · Nothing is sent."}
+        </div>
+        {error && (
+          <div role="alert" className="warn">
+            {error}
+            {!loaded && <button onClick={reload}>Retry</button>}
+          </div>
+        )}
+        {loaded &&
+          (panel === "add" ? (
+            <form
+              className="sheet"
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                const form = new FormData(ev.currentTarget);
+                save(
+                  "manual",
+                  Object.fromEntries([...form].filter(([, v]) => v)),
+                );
+              }}
+            >
+              <h2 tabIndex={-1} ref={area}>
+                Add a company
+              </h2>
+              <label>
+                Company name
+                <input name="company" required maxLength={220} />
+              </label>
+              <label>
+                Public page
+                <input
+                  name="url"
+                  type="url"
+                  placeholder="https://example.org/careers"
+                  required
+                />
+              </label>
+              <label>
+                What did you find?
+                <select name="kind">
+                  {["Company", "Vacancy", "Invitation", "News"].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Title (optional)
+                <input name="title" maxLength={220} />
+              </label>
+              <label>
+                Published (optional)
+                <input type="date" name="published" />
+              </label>
+              <button disabled={busy} className="primary">
+                Save company
+              </button>
+            </form>
+          ) : panel === "import" ? (
+            <section className="sheet">
+              <h2 tabIndex={-1} ref={area}>
+                Import a report
+              </h2>
+              <p>
+                Preview Jobicy listings in a local JSON report. Only selected
+                references are saved.
+              </p>
+              <label>
+                Report file
+                <input
+                  disabled={busy}
+                  type="file"
+                  accept=".json"
+                  onChange={(ev) => {
+                    const file = ev.target.files?.[0];
+                    ev.target.value = "";
+                    show(undefined);
+                    if (!file) return;
+                    void run(async () => {
+                      if (file.size > 10_000_000)
+                        throw Error("Choose a file under 10 MB.");
+                      try {
+                        source.current = JSON.parse(
+                          new TextDecoder("utf-8", { fatal: true }).decode(
+                            await file.arrayBuffer(),
+                          ),
+                        );
+                      } catch {
+                        throw Error("Choose a valid UTF-8 JSON file.");
+                      }
+                      const p = await request<Report>(
+                        "preview",
+                        source.current,
+                      );
+                      show(p);
+                      pick([]);
+                    });
+                  }}
+                />
+              </label>
+              {report && (
+                <>
+                  <b>
+                    Checked {when(report.checked)}{" "}
+                    {report.partial && " · Partial coverage"}
+                  </b>
+                  <p>
+                    {Object.entries(report.skips)
+                      .map(([key, n]) => key + " " + n)
+                      .join(" · ")}{" "}
+                    · already saved {report.existing.filter(Boolean).length}
+                  </p>
+                  {report.rows.map((e, i) => (
+                    <label className="choice" key={i}>
+                      <input
+                        type="checkbox"
+                        disabled={report.existing[i] || busy}
+                        checked={selected.includes(i)}
+                        onChange={(ev) =>
+                          pick(
+                            ev.target.checked
+                              ? [...selected, i]
+                              : selected.filter((j) => j !== i),
+                          )
+                        }
+                      />
+                      <span>
+                        {e.company} · {e.title}
+                        <br />
+                        <small>
+                          Jobicy · {when(e.published)} · {e.url}
+                        </small>
+                      </span>
+                    </label>
+                  ))}
+                  <button
+                    disabled={busy || !selected.length}
+                    onClick={() => save("commit", source.current)}
+                    className="primary"
+                  >
+                    Import selected ({selected.length})
+                  </button>
+                </>
+              )}
+            </section>
+          ) : !items.length ? (
+            <Starter open={navigate} />
+          ) : (
+            <>
+              <div className="line">
+                <nav>
+                  {[false, true].map((flag) => (
+                    <button
+                      key={String(flag)}
+                      aria-pressed={archived === flag}
+                      onClick={() => {
+                        archive(flag);
+                        navigate("");
+                      }}
+                    >
+                      {flag ? "Dismissed" : "Research"}{" "}
+                      <span>
+                        {items.filter((e) => e.dismissed === flag).length}
+                      </span>
+                    </button>
+                  ))}
+                </nav>
+                <small>Grouped by name · confirm identities</small>
+              </div>
+              <div className="desk">
+                <section className="list">
+                  <div className="tools">
+                    <label>
+                      <Search />
+                      <input
+                        type="search"
+                        placeholder="Search employers"
+                        aria-label="Search employers"
+                        value={search}
+                        onChange={(e) => find(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <div className="items">
+                    {!filtered.length && (
+                      <p className="empty">
+                        No employers here. Try another filter.
+                      </p>
+                    )}
+                    {[...groups].map(([name, entries]) => (
+                      <div key={name}>
+                        <div className="group">
+                          <Building2 />
+                          {name}
+                        </div>
+                        {entries.map((e) => (
+                          <button
+                            key={e.id}
+                            className="item"
+                            aria-pressed={e === current}
+                            onClick={() => {
+                              select(e.id);
+                              navigate("detail");
+                            }}
+                          >
+                            <strong>{e.title || e.kind}</strong>
+                            <span className="foot">
+                              {e.provider} · {when(e.published)}
+                              <ArrowRight />
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+                {current && (
+                  <article key={current.id}>
+                    <div className="eyebrow">{current.kind} · Unverified</div>
+                    <h2 tabIndex={-1} ref={area}>
+                      {current.company}
+                    </h2>
+                    <h3>{current.title}</h3>
+                    <a href={current.url} target="_blank" rel="noreferrer">
+                      {current.provider === "Jobicy"
+                        ? "Jobicy"
+                        : "Original page"}{" "}
+                      · {new URL(current.url).hostname}
+                      <ArrowUpRight />
+                    </a>
+                    <small>
+                      {current.published
+                        ? "Published " + when(current.published)
+                        : "Publication date unknown"}{" "}
+                      · Recorded {when(current.checked)}
+                    </small>
+                    <form
+                      onSubmit={(ev) => {
+                        ev.preventDefault();
+                        const form = new FormData(ev.currentTarget);
+                        save("edit", {
+                          ...current,
+                          note: form.get("note"),
+                          dismissed:
+                            (ev.nativeEvent as SubmitEvent).submitter?.id ===
+                            "archive"
+                              ? !archived
+                              : archived,
+                        });
+                      }}
+                    >
+                      <label>
+                        Next check
+                        <textarea
+                          maxLength={1500}
+                          name="note"
+                          defaultValue={current.note}
+                          placeholder="Confirm the official hiring instructions"
+                        />
+                      </label>
+                      <div className="actions">
+                        <button className="primary" disabled={busy}>
+                          Save note
+                        </button>
+                        <button disabled={busy} id="archive">
+                          {archived ? "Restore" : "Dismiss"}
+                        </button>
+                      </div>
+                    </form>
+                  </article>
+                )}
+              </div>
+            </>
+          ))}
+      </main>
+    </>
+  );
+}

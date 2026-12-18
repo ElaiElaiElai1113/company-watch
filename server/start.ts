@@ -1,4 +1,6 @@
-import { readFile, mkdir } from "node:fs/promises";
+import { action } from "./leads.ts";
+import { randomUUID } from "node:crypto";
+import { readFile, mkdir, readdir, writeFile } from "node:fs/promises";
 import { join, resolve, extname } from "node:path";
 import { createServer } from "node:http";
 import lockfile from "proper-lockfile";
@@ -10,9 +12,9 @@ const dir = resolve(process.env.WATCH_HOME || ".watch");
 const text = z.string().trim().min(1);
 const url = text.refine((s) => webLink(s).startsWith("https://"));
 const schema = z.object({
+  paused: z.array(text).default([]),
   sources: z
     .array(z.object({ company: text, url }))
-    .min(1)
     .refine((a) => new Set(a.map((s) => s.url)).size === a.length),
   projects: z.array(
     z.object({
@@ -25,17 +27,27 @@ const schema = z.object({
   ),
 });
 await mkdir(dir, { recursive: true });
-const raw = await readFile(join(dir, "config.json"), "utf8").catch((err) => {
-  if (err.code === "ENOENT" && !process.env.WATCH_HOME)
-    return readFile("config.example.json", "utf8");
-  throw err;
-});
+const raw = await readFile(join(dir, "config.json"), "utf8").catch(
+  async (err) => {
+    if (err.code === "ENOENT") {
+      if ((await readdir(dir)).length)
+        throw Error(
+          "Missing config.json in existing workspace. Restore your backup or choose a new empty folder.",
+        );
+      const empty = JSON.stringify({ sources: [], projects: [] });
+      await writeFile(join(dir, "config.json"), empty, { flag: "wx" });
+      return empty;
+    }
+    throw err;
+  },
+);
 const config = schema.safeParse(JSON.parse(raw.replace(/^\uFEFF/, "")));
 if (!config.success)
   throw Error(
     "Check config.json for blank fields, invalid HTTPS links or duplicate feeds.",
   );
 const release = await lockfile.lock(dir, { stale: 30000 });
+const secret = randomUUID();
 const { sources, projects } = config.data;
 const db = await openStore(sources, projects, join(dir, "pg"));
 async function close() {
@@ -91,10 +103,15 @@ if (process.argv.includes("--check")) {
         (path === "/" || /^\/assets\/[\w.-]+\.(js|css|woff2|svg)$/.test(path))
       ) {
         const name = path === "/" ? "index.html" : path.slice(1);
-        let body = await readFile(join("dist", name));
+        let body = await readFile(join("local-dist", name));
         if (path === "/")
           body = Buffer.from(
-            body.toString().replace('data-mode="demo"', 'data-mode="local"'),
+            body
+              .toString()
+              .replace(
+                'data-mode="demo"',
+                `data-mode="local" data-token="${secret}"`,
+              ),
           );
         res.setHeader("Content-Type", mime[extname(name)]);
         res.end(body);
@@ -110,6 +127,38 @@ if (process.argv.includes("--check")) {
               .map((c) => brief(c, projects)),
           ),
         );
+        return;
+      }
+      if (req.method === "POST" && path === "/api/workspace") {
+        if (
+          req.headers["x-watch-action"] !== "1" ||
+          req.headers["x-workspace"] !== secret
+        )
+          return fail(403);
+        const chunks: Buffer[] = [];
+        let n = 0;
+        for await (const chunk of req) {
+          n += chunk.length;
+          if (n > 12_000_000) return fail(413);
+          chunks.push(chunk);
+        }
+        try {
+          const body = JSON.parse(
+            new TextDecoder("utf-8", { fatal: true }).decode(
+              Buffer.concat(chunks),
+            ),
+          );
+          const result = await action(
+            db.leads,
+            body,
+            config.data!.paused.map((s) => s.toLowerCase()),
+          );
+          res.end(JSON.stringify(result));
+        } catch (e) {
+          return fail(
+            e instanceof Error && e.message === "Conflict" ? 409 : 400,
+          );
+        }
         return;
       }
       if (req.method === "POST") {

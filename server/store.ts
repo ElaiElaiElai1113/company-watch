@@ -1,3 +1,4 @@
+import { openLeads } from "./leads.ts";
 import { PGlite } from "@electric-sql/pglite";
 import { createHash } from "node:crypto";
 import { read } from "./feed.ts";
@@ -121,5 +122,12 @@ export async function openStore(
       });
     return running;
   }
-  return { check, state, review, scan, close: () => db.close() };
+  return {
+    leads: await openLeads(db),
+    check,
+    state,
+    review,
+    scan,
+    close: () => db.close(),
+  };
 }

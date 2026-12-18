@@ -18,13 +18,25 @@ npm run demo
 
 Open the loopback URL printed by Vite. Choose **Run check**, then open Northline. Compare the old reservation flow with the group booking update. Check the sample regression test. Save it, simulate a timeout and retry. Saved still contains one revision. Refresh to reset.
 
-The static demo uses bundled fictional data. Only the built `dist/` directory is intended for a static host. It works at a subpath. The demo simulates checks in memory. Real parsing, transactions and retries run in local mode.
+The static demo uses bundled fictional data. Only the built `dist/` (never `local-dist/`) directory is intended for a static host. It works at a subpath. The demo simulates checks in memory. Real parsing, transactions and retries run in local mode.
+
+## Start an employer list
+
+Run `npm start` after building. Open the printed local address and use **Add company** to save a public HTTPS reference. Select a result to record the next check, dismiss it or restore it. Matching names are a visual grouping only. **Feed inbox** opens the existing revision history.
+
+An empty home starts without feeds. To preview a local UTF-8 JSON report (under 10 MB, up to 2,000 entries), use **Import report**, review any partial coverage and select individual Jobicy references. No pages are fetched during import. Previously recorded URLs stay saved with their notes. A report uses this structure (illustrative data only).
+
+```json
+{"checked":"2026-01-01","failures":{},"results":[{"portal":"jobicy","company":"Example","title":"Designer","url":"https://jobicy.com/jobs/123-example"}]}
+```
+
+Add an optional `paused` array of lowercase provider names or domains to config.json to skip them at import. Keep the app private. Shut it down before backing up the entire home. To roll back, stop the app, preserve the newer home separately and restore a complete backup with its corresponding version. A missing configuration in an existing home stops startup to avoid losing state.
 
 ## Use your own feeds
 
 1. Create a directory outside the repository. Copy [config.example.json](config.example.json) there as `config.json`.
 2. Edit the HTTPS feed URLs and company names. Use trusted public feeds that permit polling. Replace the sample projects with your own work, exact phrases, verified contributions and optional public HTTPS links.
-3. Set `WATCH_HOME` to that directory. Restart after editing. Without an override, the app uses ignored `.watch/` and falls back to the example config.
+3. Set `WATCH_HOME` to that directory. Restart after editing. Without an override, the app uses ignored `.watch/` and initializes an empty configuration on first use.
 4. Run `npm start` after building. Open [the local inbox](http://127.0.0.1:4317/). Choose **Run check**. Stop with Ctrl+C.
 
 ```powershell
