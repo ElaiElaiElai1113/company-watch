@@ -40,6 +40,7 @@ const entry = z.object({
 export type Reference = z.infer<typeof entry> & {
   provider: "Manual" | "Jobicy";
   checked: string;
+  group?: string;
 };
 export type Lead = Reference & {
   id: string;
@@ -210,11 +211,22 @@ export async function action(
       const known = new Set((await store.list()).map((e) => e.id));
       if (body.op === "preview")
         return { ...p, existing: p.rows.map((e) => known.has(identity(e))) };
-      const { selected } = z
-        .object({ selected: z.array(z.int().nonnegative()).min(1).max(2000) })
+      const { selected, group } = z
+        .object({
+          group: z.boolean().default(false),
+          selected: z.array(z.int().nonnegative()).min(1).max(2000),
+        })
         .parse(raw);
       if (selected.some((i) => !p.rows[i])) throw Error();
-      added = await store.add(selected.map((i) => p.rows[i]));
+      const refs = selected.map((i) => p.rows[i]);
+      if (group) {
+        if (new Set(refs.map((e) => e.company)).size !== 1) throw Error();
+        const key = createHash("sha256")
+          .update(JSON.stringify(refs.map(identity).sort()))
+          .digest("hex");
+        for (const ref of refs) ref.group = key;
+      }
+      added = await store.add(refs);
       break;
     }
     case "edit": {

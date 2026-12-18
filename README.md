@@ -22,7 +22,7 @@ The static demo uses bundled fictional data. Only the built `dist/` (never `loca
 
 ## Start an employer list
 
-Run `npm start` after building. Open the printed local address and use **Add company** to save a public HTTPS reference. Select a result to record the next check, dismiss it or restore it. Matching names are a visual grouping only. **Feed inbox** opens the existing revision history.
+Run `npm start` after building. Open the printed local address and use **Add company** to save a public HTTPS reference. Select a result to record the next check, dismiss it or restore it. Group matching listings only after verifying they refer to the same employer. **Feed inbox** opens the existing revision history.
 
 An empty home starts without feeds. To preview a local UTF-8 JSON report (under 10 MB, up to 2,000 entries), use **Import report**, review any partial coverage and select individual Jobicy references. No pages are fetched during import. Previously recorded URLs stay saved with their notes. A report uses this structure (illustrative data only).
 

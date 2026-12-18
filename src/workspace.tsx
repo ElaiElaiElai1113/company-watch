@@ -18,6 +18,7 @@ export async function request<T = Result>(
   op: string,
   data?: unknown,
   selected?: number[],
+  group = false,
 ): Promise<T> {
   const response = await fetch("/api/workspace", {
     method: "POST",
@@ -26,7 +27,7 @@ export async function request<T = Result>(
       "X-Workspace": document.documentElement.dataset.token!,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ op, data, selected }),
+    body: JSON.stringify({ op, data, selected, group }),
   });
   if (!response.ok)
     throw Error(
@@ -79,6 +80,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
     [loaded, ready] = useState(false);
   const [report, show] = useState<Report>(),
     [selected, pick] = useState<number[]>([]);
+  const [group, confirmGroup] = useState(false);
   const source = useRef<unknown>(null);
   const area = useRef<HTMLHeadingElement>(null);
   async function run(job: () => Promise<void>) {
@@ -118,7 +120,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
   }
   function save(op: string, data: unknown) {
     void run(async () => {
-      const result = await request(op, data, selected);
+      const result = await request(op, data, selected, group);
       set(result.items);
       if (op !== "edit") {
         archive(false);
@@ -131,7 +133,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
             : "Already saved. Check dismissed items too.",
         );
       } else {
-        const updated = result.items.find((x) => x.id === active)!;
+        const updated = result.items.find((x) => x.id === (data as Lead).id)!;
         if (updated.dismissed !== archived) {
           navigate("");
           say(
@@ -153,7 +155,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
   );
   const groups = new Map<string, Lead[]>();
   for (const e of filtered)
-    groups.set(e.company, [...(groups.get(e.company) || []), e]);
+    groups.set(e.group ?? e.id, [...(groups.get(e.group ?? e.id) || []), e]);
   const current = filtered.find((e) => e.id === active) ?? filtered[0];
   const toolbar = (
     <div className="actions">
@@ -304,6 +306,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                         source.current,
                       );
                       show(p);
+                      confirmGroup(false);
                       pick([]);
                     });
                   }}
@@ -327,13 +330,14 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                         type="checkbox"
                         disabled={report.existing[i] || busy}
                         checked={selected.includes(i)}
-                        onChange={(ev) =>
-                          pick(
+                        onChange={(ev) => {
+                          confirmGroup(false);
+                          return pick(
                             ev.target.checked
                               ? [...selected, i]
                               : selected.filter((j) => j !== i),
-                          )
-                        }
+                          );
+                        }}
                       />
                       <span>
                         {e.company} · {e.title}
@@ -344,6 +348,19 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                       </span>
                     </label>
                   ))}
+                  {selected.length > 1 &&
+                    new Set(selected.map((i) => report.rows[i].company))
+                      .size === 1 && (
+                      <label className="choice">
+                        <input
+                          type="checkbox"
+                          checked={group}
+                          onChange={(ev) => confirmGroup(ev.target.checked)}
+                        />{" "}
+                        I verified these listings belong to the same employer.
+                        Group them.
+                      </label>
+                    )}
                   <button
                     disabled={busy || !selected.length}
                     onClick={() => save("commit", source.current)}
@@ -376,7 +393,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                     </button>
                   ))}
                 </nav>
-                <small>Grouped by name · confirm identities</small>
+                <small>Only confirmed listings are grouped</small>
               </div>
               <div className="desk">
                 <section className="list">
@@ -402,7 +419,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                       <div key={name}>
                         <div className="group">
                           <Building2 />
-                          {name}
+                          {entries[0].company}
                         </div>
                         {entries.map((e) => (
                           <button

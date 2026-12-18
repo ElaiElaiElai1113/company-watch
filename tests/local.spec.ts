@@ -61,23 +61,25 @@ for (const width of [1360, 390])
       await button("Restore").click();
       await expect(page.getByRole("status")).toContainText("Restored");
       await page.reload();
+      if (width > 800) {
+        await button("Save note").click();
+        await expect(page.getByRole("status")).toContainText("Saved locally");
+      }
       await page.getByRole("button", { name: /Company Manual/ }).click();
       await expect(page.getByLabel("Next check")).toHaveValue("Confirm terms");
       await button("Import report").click();
       const upload = (content: string) =>
-        page
-          .getByLabel("Report file")
-          .setInputFiles({
-            name: "test.json",
-            mimeType: "application/json",
-            buffer: Buffer.from(content),
-          });
+        page.getByLabel("Report file").setInputFiles({
+          name: "test.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(content),
+        });
       await upload("bad");
       await expect(page.getByRole("alert")).toBeVisible();
       const report = JSON.stringify({
         checked: "2026-01-01",
         failures: { network: "ignored" },
-        results: [1, 2].map((i) => ({
+        results: [1, 2, 3].map((i) => ({
           company: "Ink",
           portal: "jobicy",
           title: "Designer " + i,
@@ -87,12 +89,15 @@ for (const width of [1360, 390])
       await upload(report);
       await expect(page.getByText(/Partial coverage/)).toBeVisible();
       await page.getByRole("checkbox").last().check();
-      await button("Import selected (1)").click();
+      await page.getByRole("checkbox").nth(1).check();
+      await page.getByLabel(/I verified/).check();
+      await button("Import selected (2)").click();
+      await expect(page.locator(".group", { hasText: "Ink" })).toHaveCount(1);
       await expect(
         page.getByText("Designer 2", { exact: true }).first(),
       ).toBeVisible();
       await expect(page.getByText("Designer 1")).toHaveCount(0);
-      await expect(button("Research 2")).toBeVisible();
+      await expect(button("Research 3")).toBeVisible();
       await page.screenshot({
         path: info.outputPath("list.png"),
         fullPage: true,
