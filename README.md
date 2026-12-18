@@ -53,6 +53,18 @@ In each private project, use `proof` for what you personally changed. Add an opt
 
 Save the relevant update and compare the original article with the example. A group booking announcement could suggest a useful test. It gives no evidence that the company has a bug. Verify the role and the contact route separately. Keep client details out of project notes and exports. The optional [private evidence queue](https://github.com/ElaiElaiElai1113/developer-outreach-skills#optional-company-watch-integration) can carry these notes into draft review.
 
+### Turn a match into a natural introduction
+
+Use the saved brief to remember what happened. Pick the detail that helps explain why you reached out. You can leave the rest in your notes.
+
+For example, imagine Northline invites introductions from testers and has just added group bookings. A developer who worked on the fictional scheduler above might write the following.
+
+> I’m looking for remote QA work and saw your update about group bookings. I worked on something similar for a court booking app.
+>
+> In our app, a guest could have the same ID as the person who booked the court. I wrote a test to make sure both people still counted toward the group size.
+
+The opening explains the job search. The second paragraph gives the reader a reason to consider the applicant. If a feed match feels forced, skip it. A verified staffing specialty or a role the team advertises may explain the connection better. Use the [cold email skill](https://github.com/ElaiElaiElai1113/developer-outreach-skills/tree/main/skills/cold-email) for the full inquiry and [review the wording and evidence](https://github.com/ElaiElaiElai1113/developer-outreach-skills/tree/main/skills/outreach-review) before sharing.
+
 ## Architecture
 
 ```mermaid
