@@ -155,7 +155,12 @@ function identity(company: string, r: Route): Identity {
   };
 }
 // Resolve transitive links, including old aliases, without merging employer records.
-export function matches(target: Identity, others: Identity[], stops: Stop[]) {
+export function matches(
+  target: Identity,
+  others: Identity[],
+  stops: Stop[],
+  formHost?: string,
+) {
   const graph = new Map<string, Set<string>>();
   for (const item of [target, ...others, ...stops]) {
     const values = keys(item);
@@ -181,6 +186,16 @@ export function matches(target: Identity, others: Identity[], stops: Stop[]) {
     }
   }
   const linked = new Set(keys(target));
+  // A shared form service is a destination, never an employer alias.
+  // Only the current request inherits stops on its host or a parent.
+  if (formHost) {
+    const labels = formHost.split(".");
+    while (labels.length >= 2) {
+      const key = "host:" + labels.join(".");
+      if (graph.has(key)) linked.add(key);
+      labels.shift();
+    }
+  }
   for (const key of linked) for (const k of graph.get(key)!) linked.add(k);
   return stops.filter((item) => linked.has(keys(item)[0]));
 }
@@ -425,15 +440,17 @@ export async function contactDecision(
     )
       reasons.push("Evidence or policy changed. Verify this route again.");
     reasons.push(...restrictions(lead.kind, r, blocks, today));
-    if (
-      r.channel === "Email" &&
-      (
-        await tx.query(
-          "SELECT 1 FROM contact_reviews WHERE lead=$1 AND review->>'evidence'=$2 AND review->'route'->>'purpose'='Form only' LIMIT 1",
-          [id, evidence],
-        )
-      ).rows.length
-    )
+    const prior = (
+      await tx.query<{ purpose: string }>(
+        "SELECT DISTINCT review->'route'->>'purpose' AS purpose FROM contact_reviews WHERE lead=$1 AND review->>'evidence'=$2",
+        [id, evidence],
+      )
+    ).rows.map((row) => row.purpose);
+    if (prior.includes("Not invited"))
+      reasons.push(
+        "Contact was not invited. Revisit the hiring evidence if instructions changed.",
+      );
+    if (r.channel === "Email" && prior.includes("Form only"))
       reasons.push(
         "Form only. Revisit the hiring evidence if instructions changed.",
       );
@@ -465,6 +482,9 @@ export async function contactDecision(
     r ? identity(lead.company, r) : { company: lead.company, aliases: [] },
     identities,
     records,
+    r?.channel === "Form" && link.safeParse(r.destination).success
+      ? new URL(r.destination).hostname
+      : undefined,
   );
   if (!normalized(lead.company)) reasons.push("Check the company name.");
   const blocked = hits.some((h) =>

@@ -205,3 +205,92 @@ test("dated checks survive replay, recheck evidence, files and lasting restricti
     await rm(dir, { recursive: true, force: true });
   }
 });
+test("form hosts respect domain stops without joining shared tenants, and refusals need new evidence", async () => {
+  const db = await openStore([], []);
+  const ctx: Context = {
+    policy,
+    dir: "",
+    blocks: [],
+    settings: { connected: false },
+  };
+  try {
+    const add = async (company: string, domain: string) => {
+      const official = "https://" + domain + "/careers";
+      await db.leads.add([
+        manual({ company, url: official, kind: "Vacancy" }, []),
+      ]);
+      const { id } = (await db.leads.list())[0];
+      const facts = {
+        official,
+        checked,
+        excerpt: "Apply here",
+        open: "Yes",
+        guard: "Yes",
+        location: "Yes",
+        requirements: "Yes",
+      };
+      await db.leads.review({ id, version: 1, facts }, policy, []);
+      const submit = (
+        version: number,
+        destination: string,
+        purpose = "Applications",
+        leadVersion = 2,
+      ) =>
+        db.contacts.action(
+          "route",
+          {
+            id,
+            leadVersion,
+            version,
+            route: {
+              ...form,
+              aliases: [],
+              source: official,
+              domain,
+              second: "",
+              destination,
+              published: destination,
+              purpose,
+            },
+          },
+          ctx,
+        );
+      return { id, facts, submit };
+    };
+    const old = await add("Former", "old.example");
+    await old.submit(0, "https://forms.example/former");
+    await db.contacts.action(
+      "stop",
+      {
+        id: old.id,
+        leadVersion: 2,
+        version: 1,
+        stop: {
+          domain: "old.example",
+          checked,
+          status: "Opt-out",
+          reference: "Notice",
+        },
+      },
+      ctx,
+    );
+    const current = await add("New", "new.example");
+    const shared = "https://forms.example/new";
+    assert.equal((await current.submit(0, shared)).status, "Form checklist");
+    const blocked = await current.submit(1, "https://apply.old.example/jobs");
+    await current.submit(2, shared, "Not invited");
+    const refused = await current.submit(3, shared);
+    assert.deepEqual([blocked.status, refused.status], ["Blocked", "Hold"]);
+    await db.leads.review(
+      { id: current.id, version: 2, facts: current.facts },
+      policy,
+      [],
+    );
+    assert.equal(
+      (await current.submit(4, shared, "Applications", 3)).status,
+      "Form checklist",
+    );
+  } finally {
+    await db.close();
+  }
+});
