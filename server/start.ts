@@ -1,7 +1,8 @@
+import { contactsSchema } from "./contacts.ts";
 import { policySchema, receipts } from "./screen.ts";
 import { action } from "./leads.ts";
 import { randomUUID } from "node:crypto";
-import { readFile, mkdir, readdir, writeFile } from "node:fs/promises";
+import { readFile, mkdir, readdir, writeFile, rename } from "node:fs/promises";
 import { join, resolve, extname } from "node:path";
 import { createServer } from "node:http";
 import lockfile from "proper-lockfile";
@@ -13,6 +14,7 @@ const dir = resolve(process.env.WATCH_HOME || ".watch");
 const text = z.string().trim().min(1);
 const url = text.refine((s) => webLink(s).startsWith("https://"));
 const schema = z.object({
+  contacts: contactsSchema.prefault({}),
   screening: policySchema.prefault({}),
   paused: z.array(text).default([]),
   sources: z
@@ -53,6 +55,19 @@ const secret = randomUUID();
 const { sources, projects } = config.data;
 const db = await openStore(sources, projects, join(dir, "pg"));
 await db.leads.protect(!!config.data.screening.gate);
+const policy = config.data.screening;
+const checker = config.data.contacts.checker ?? policy.gate;
+const settings = {
+  checker,
+  connected: !!checker || config.data.contacts.connected,
+};
+await db.contacts.protect(settings);
+const privateSecret = settings.connected ? randomUUID() : undefined;
+if (privateSecret && !process.argv.includes("--check")) {
+  const tmp = join(dir, randomUUID() + ".local.tmp");
+  await writeFile(tmp, privateSecret, { flag: "wx", mode: 0o600 });
+  await rename(tmp, join(dir, "private-session.txt"));
+}
 async function close() {
   await db.close();
   await release();
@@ -151,6 +166,25 @@ if (process.argv.includes("--check")) {
               Buffer.concat(chunks),
             ),
           );
+          if (body?.op === "contacts") {
+            if (req.headers.origin !== origin) return fail(403);
+            if (
+              privateSecret &&
+              req.headers["x-private-session"] !== privateSecret
+            )
+              return fail(401);
+            if ((await readFile(join(dir, "config.json"), "utf8")) !== raw)
+              return fail(409);
+            const { operation, ...data } = body.data;
+            const result = await db.contacts.action(operation, data, {
+              dir,
+              policy,
+              settings,
+              blocks: config.data!.paused.map((s) => s.toLowerCase()),
+            });
+            res.end(JSON.stringify(result));
+            return;
+          }
           const result = await action(
             db.leads,
             body,

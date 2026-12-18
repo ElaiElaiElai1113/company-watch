@@ -19,3 +19,6 @@ playwright-report/
 *.csv
 *.pem
 .DS_Store
+private-session.txt
+contact-history.json
+route-results.json

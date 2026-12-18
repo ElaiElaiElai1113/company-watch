@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
@@ -134,6 +134,53 @@ for (const width of [1360, 390])
         path: info.outputPath("review.png"),
         fullPage: true,
       });
+      await page.getByText("Route & contact history").press("Enter");
+      await page
+        .getByLabel("Exact hiring instructions")
+        .fill("Use the official form");
+      await page
+        .getByLabel("What does the employer welcome?")
+        .selectOption("Form only");
+      await page.getByLabel("Writing restrictions").selectOption("Unaided");
+      await page.getByLabel("Contact channel").selectOption("Form");
+      await page
+        .getByLabel("Required form URL")
+        .fill("https://example.org/apply");
+      await page
+        .getByLabel("Published form link")
+        .fill("https://example.org/apply");
+      await page.getByLabel("Checked by").fill("Reviewer");
+      await page
+        .getByLabel("Records checked")
+        .fill("Application ledger, receipts, all messages and exclusions");
+      await page.getByLabel("I checked all channels").check();
+      await button("Save contact check").click();
+      await expect(page.getByText(/Resolve previous/)).toBeVisible();
+      await page
+        .getByLabel("Have you contacted")
+        .selectOption("No previous contact");
+      await page.getByLabel("I checked all channels").check();
+      await button("Save contact check").click();
+      await expect(
+        page.getByText("Form checklist", { exact: true }),
+      ).toBeVisible();
+      await page.locator(".contacts").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath("contacts.png") });
+      expect(
+        await page.evaluate(() => document.body.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await page.getByText("Record a contact restriction").click();
+      await page.getByLabel("History event").selectOption("Opt-out");
+      await page
+        .getByLabel("Event evidence reference")
+        .fill("Employer request");
+      await page.getByLabel("Keep this restriction").check();
+      await button("Save restriction").click();
+      await expect(page.getByText("Blocked", { exact: true })).toBeVisible();
+      await button("Recheck records").click();
+      await expect(page.getByText(/Possible contact match/)).toContainText(
+        "Opt-out",
+      );
       await expect(button("Feed inbox")).toHaveCSS("color", "rgb(18, 71, 55)");
       await button("Feed inbox").click();
       await expect(
@@ -144,3 +191,53 @@ for (const width of [1360, 390])
       await stop();
     }
   });
+test("connected history requires the per-start private session and same origin", async ({
+  page,
+}) => {
+  const home = await mkdtemp(join(tmpdir(), "watch-secret-"));
+  const url = "http://127.0.0.1:4688";
+  await writeFile(
+    join(home, "config.json"),
+    JSON.stringify({
+      sources: [],
+      projects: [],
+      contacts: { connected: true },
+    }),
+  );
+  const stop = await local("4688", home);
+  try {
+    await page.goto(url);
+    const session = await readFile(join(home, "private-session.txt"), "utf8");
+    expect(await page.content()).not.toContain(session);
+    const headers = {
+      "x-watch-action": "1",
+      "x-workspace": (await page.locator("html").getAttribute("data-token"))!,
+    };
+    const data = { op: "contacts", data: { operation: "load" } };
+    const post = (extra: Record<string, string>) =>
+      page.request.post(url + "/api/workspace", {
+        headers: { ...headers, ...extra },
+        data,
+      });
+    expect((await post({ "x-private-session": session })).status()).toBe(403);
+    expect((await post({ origin: url })).status()).toBe(401);
+    await page.getByRole("button", { name: "Add company" }).click();
+    await page.getByLabel("Company name").fill("Ferry");
+    await page.getByLabel("Public page").fill("https://ferry.example");
+    await page.getByRole("button", { name: "Save company" }).click();
+    await page.getByText("Route & contact history").click();
+    await page.getByLabel("Session code").fill(session);
+    await page.getByRole("button", { name: "Unlock contact review" }).click();
+    await expect(
+      page.getByText(/Restore a valid contact-history/),
+    ).toBeVisible();
+    await writeFile(join(home, "contact-history.json"), "[]");
+    await page.getByRole("button", { name: "Recheck records" }).click();
+    await expect(page.getByText(/Record a dated route/)).toBeVisible();
+    await expect(page.getByText(/Restore a valid contact-history/)).toHaveCount(
+      0,
+    );
+  } finally {
+    await stop();
+  }
+});

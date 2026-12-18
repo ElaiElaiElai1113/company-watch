@@ -1,3 +1,4 @@
+import { Contacts } from "./Contacts.tsx";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import {
   Radar,
@@ -21,23 +22,28 @@ export async function request<T = Result>(
   data?: unknown,
   selected?: number[],
   group = false,
+  secret?: string,
 ): Promise<T> {
   const response = await fetch("/api/workspace", {
     method: "POST",
     headers: {
       "X-Watch-Action": "1",
+      ...(secret ? { "X-Private-Session": secret } : {}),
       "X-Workspace": document.documentElement.dataset.token!,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ op, data, selected, group }),
   });
+  if (response.status === 401) throw Error("Locked");
   if (!response.ok)
     throw Error(
       response.status === 409
         ? "Another edit was saved. Copy your changes and reload."
-        : response.status === 400
-          ? "Check the report, dates and public HTTPS links. Paused sources cannot be added."
-          : "Workspace unavailable. Check the server and try again.",
+        : op === "contacts" && response.status === 400
+          ? "Check dates, aliases, domain and published destination. Use HTTPS for official links."
+          : response.status === 400
+            ? "Check the report, dates and public HTTPS links. Paused sources cannot be added."
+            : "Workspace unavailable. Check the server and try again.",
     );
   return response.json();
 }
@@ -489,6 +495,14 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                         policy={policy}
                         busy={busy}
                         save={save}
+                      />
+                    )}
+                    {policy && (
+                      <Contacts
+                        key={current.version}
+                        lead={current}
+                        zone={policy.timeZone}
+                        busy={busy}
                       />
                     )}
                     <form

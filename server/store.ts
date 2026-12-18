@@ -1,3 +1,4 @@
+import { openContacts } from "./contacts.ts";
 import { openLeads } from "./leads.ts";
 import { PGlite } from "@electric-sql/pglite";
 import { createHash } from "node:crypto";
@@ -124,6 +125,7 @@ export async function openStore(
   }
   return {
     leads: await openLeads(db),
+    contacts: await openContacts(db),
     check,
     state,
     review,
