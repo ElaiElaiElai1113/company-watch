@@ -32,6 +32,30 @@ An empty home starts without feeds. To preview a local UTF-8 JSON report (under 
 
 Add an optional `paused` array of lowercase provider names or domains to config.json to skip them at import. Keep the app private. Shut it down before backing up the entire home. To roll back, stop the app, preserve the newer home separately and restore a complete backup with its corresponding version. A missing configuration in an existing home stops startup to avoid losing state.
 
+## Check evidence before ranking
+
+On a vacancy or invitation, expand **Review evidence**. Record the original URL and short evidence for the role, date, location, requirements and pay. Only enter a base amount after verifying that it is guaranteed. For non-hourly rates enter confirmed paid hours per week. Foreign rates require today's dated source and units of the source currency per unit of the workspace currency. Only qualified jobs with evidence for a fit score enter the ranked list. Scores use the weighted values printed on each decision. Same-employer groups stay together. An invitation never qualifies as a job. Exploratory means eligibility or pay is on hold. No decision grants contact permission.
+
+Add an optional `screening` object to the private home’s `config.json` and restart. The following is a fictional standalone example.
+
+```json
+{"screening":{"currency":"EUR","minimum":"15","inclusive":false,"timeZone":"Europe/Vienna","location":"Remote within Austria","preference":"Part-time"}}
+```
+
+Omit minimum for optional pay. Use decimal strings with up to eight fractional digits. The location rule is an operator confirmation prompt. Preferences inform the manual fit assessment. Deadlines require an exact timestamp including timezone. Refresh before acting. Decisions are recalculated on each list or save, and expire with the review day. Review history preserves earlier evidence and differences.
+
+### Optional required private gate
+
+Before activating a workspace that requires an external vacancy review, set a unique version string in `screening.gate`, such as `"test-rules-v1"`. Back up first. Enabling it locks that database to gated review. Removing the field stops startup. Change the version whenever external rules change.
+
+1. Save the evidence, then expand **Private gate reference**. The digest binds the lead, review revision, facts, screening rules and source pauses.
+2. Run your independent offline checks against those exact facts. Only after matching the row-level verdict, write the following array format to `gate-results.json` in the home alongside config.json. Keep it private. Replace the placeholders with the digest, actual review date, policy version, actual verdict (`pass`, `hold` or `exclude`) and reason.
+3. Reload. A missing, unreadable, stale or ambiguous receipt cannot pass. Any change to the evidence requires a fresh decision. A receipt cannot override other failed criteria. This is a trusted local handoff, without signature verification. The app never executes external scripts.
+
+```json
+[{"digest":"REVIEW_DIGEST","checked":"2030-01-02","policy":"test-rules-v1","verdict":"hold","reason":"Hours still unknown"}]
+```
+
 ## Use your own feeds
 
 1. Create a directory outside the repository. Copy [config.example.json](config.example.json) there as `config.json`.

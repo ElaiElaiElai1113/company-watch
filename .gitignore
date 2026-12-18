@@ -5,6 +5,7 @@ local-dist/
 *.local.*
 .watch/
 config.json
+gate-results.json
 saved.json
 queue.json
 research-*.json

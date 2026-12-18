@@ -105,6 +105,35 @@ for (const width of [1360, 390])
       expect(
         await page.evaluate(() => document.body.scrollWidth),
       ).toBeLessThanOrEqual(width);
+      await page.getByRole("button", { name: /Designer 2/ }).click();
+      await page.getByText("Review evidence", { exact: true }).click();
+      await page
+        .getByLabel("Official HTTPS source")
+        .fill("https://example.org/post");
+      await page
+        .getByLabel("Supporting evidence")
+        .fill("Open to local applicants");
+      await button("Save review").click();
+      await expect(page.locator(".decision strong")).toHaveText("Hold");
+      for (const sel of ["guard", "location", "open", "requirements"])
+        await page.locator("select[name=" + sel + "]").selectOption("Yes");
+      await page
+        .getByLabel("Evidence and gaps to enable scoring")
+        .fill("Design internship and required typography experience");
+      await button("Save review").click();
+      await expect(page.locator(".decision strong")).toContainText(
+        "Qualified · Fit 50/100",
+      );
+      await page.getByText("Review evidence", { exact: true }).click();
+      await page.getByText("Review history (2)").click();
+      await expect(page.getByText("open · Unknown → Yes")).toBeVisible();
+      expect(
+        await page.evaluate(() => document.body.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await page.screenshot({
+        path: info.outputPath("review.png"),
+        fullPage: true,
+      });
       await expect(button("Feed inbox")).toHaveCSS("color", "rgb(18, 71, 55)");
       await button("Feed inbox").click();
       await expect(

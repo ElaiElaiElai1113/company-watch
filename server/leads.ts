@@ -1,6 +1,17 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { createHash } from "node:crypto";
-import { isIP } from "node:net";
+import { link, paused } from "./references.ts";
+import {
+  evidenceSchema,
+  fingerprint,
+  dateAt,
+  decide,
+  policySchema,
+  type Policy,
+  type Receipt,
+  type Review,
+  type Decision,
+} from "./screen.ts";
 import { z } from "zod";
 const short = z
   .string()
@@ -9,27 +20,6 @@ const short = z
   .max(220)
   .regex(/^[^\p{Cc}\p{Cf}]+$/u);
 const day = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
-const link = z
-  .string()
-  .trim()
-  .max(2048)
-  .refine((raw) => {
-    try {
-      const u = new URL(raw);
-      return (
-        /^https:\/\//i.test(raw) &&
-        !/[\\\s]/.test(raw) &&
-        !u.username &&
-        !u.password &&
-        !u.port &&
-        !isIP(u.hostname) &&
-        /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(u.hostname) &&
-        !/\.(?:localhost|local|internal)$/.test(u.hostname)
-      );
-    } catch {
-      return false;
-    }
-  });
 const entry = z.object({
   company: short,
   title: short.optional(),
@@ -47,11 +37,9 @@ export type Lead = Reference & {
   version: number;
   note: string;
   dismissed: boolean;
+  reviews?: Review[];
+  decision?: Decision;
 };
-function paused(u: string, blocks: string[]) {
-  const host = new URL(u).hostname.replace(/\.$/, "");
-  return blocks.some((b) => host === b || host.endsWith("." + b));
-}
 export function manual(input: unknown, blocks: string[]): Reference {
   const e = entry.parse(input);
   if (paused(e.url, blocks)) throw Error("Paused");
@@ -156,10 +144,49 @@ export async function openLeads(db: PGlite) {
   await db.exec(
     "CREATE TABLE IF NOT EXISTS leads (n bigserial PRIMARY KEY, id text UNIQUE NOT NULL, ref jsonb NOT NULL, version int DEFAULT 1, note text DEFAULT '', dismissed bool DEFAULT false)",
   );
+  await db.exec(
+    "CREATE TABLE IF NOT EXISTS evidence_reviews(lead text references leads(id), revision int, review jsonb not null, primary key(lead,revision)); CREATE TABLE IF NOT EXISTS gate_required(required bool PRIMARY KEY CHECK(required))",
+  );
+  async function protect(gated: boolean) {
+    if (gated)
+      await db.exec(
+        "INSERT INTO gate_required VALUES(true) ON CONFLICT DO NOTHING",
+      );
+    else if ((await db.query("SELECT required FROM gate_required")).rows.length)
+      throw Error("Required private policy is missing");
+  }
+  async function review(raw: unknown, p: Policy, blocks: string[]) {
+    const { id, version, facts } = z
+      .object({ id: z.string(), version: z.int(), facts: evidenceSchema })
+      .parse(raw);
+    if (facts.checked > dateAt(p.timeZone)) throw Error("Future review date");
+    await db.transaction(async (tx) => {
+      if (
+        !(
+          await tx.query(
+            "UPDATE leads SET version=version+1 WHERE id=$1 AND version=$2",
+            [id, version],
+          )
+        ).affectedRows
+      )
+        throw Error("Conflict");
+      const revision = version + 1;
+      const record: Review = {
+        facts,
+        revision,
+        recorded: new Date().toISOString(),
+        digest: fingerprint(id, revision, facts, p, blocks),
+      };
+      await tx.query(
+        "INSERT INTO evidence_reviews(lead,revision,review) VALUES($1,$2,$3)",
+        [id, revision, record],
+      );
+    });
+  }
   async function list() {
     return (
       await db.query<{ ref: Reference } & Omit<Lead, keyof Reference>>(
-        "SELECT id,ref,version,note,dismissed FROM leads ORDER BY n DESC",
+        "SELECT id,ref,version,note,dismissed,(SELECT jsonb_agg(review ORDER BY revision DESC) FROM evidence_reviews WHERE lead=leads.id) AS reviews FROM leads ORDER BY n DESC",
       )
     ).rows.map(({ ref, ...item }) => ({ ...ref, ...item }));
   }
@@ -187,18 +214,24 @@ export async function openLeads(db: PGlite) {
     );
     if (!res.affectedRows) throw Error("Conflict");
   }
-  return { list, add, edit };
+  return { list, add, edit, review, protect };
 }
 export async function action(
   store: Awaited<ReturnType<typeof openLeads>>,
   raw: unknown,
   blocks: string[],
+  policy: Policy = policySchema.parse({}),
+  receipts: Receipt[] = [],
 ) {
+  await store.protect(!!policy.gate);
   const body = z
     .object({ op: z.string(), data: z.unknown().optional() })
     .parse(raw);
   let added = 0;
   switch (body.op) {
+    case "review":
+      await store.review(body.data, policy, blocks);
+      break;
     case "list":
       break;
     case "manual":
@@ -237,5 +270,12 @@ export async function action(
     default:
       throw Error();
   }
-  return { items: await store.list(), added };
+  return {
+    items: (await store.list()).map((l) => ({
+      ...l,
+      decision: decide(l, policy, blocks, receipts),
+    })),
+    added,
+    policy,
+  };
 }

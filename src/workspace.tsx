@@ -13,7 +13,9 @@ import {
 import type { Lead, Preview } from "../server/leads.ts";
 import "./workspace.css";
 type Report = Preview & { existing: boolean[] };
-type Result = { items: Lead[]; added: number };
+import { Screening } from "./Screening.tsx";
+import type { Policy } from "../server/screen.ts";
+type Result = { items: Lead[]; added: number; policy: Policy };
 export async function request<T = Result>(
   op: string,
   data?: unknown,
@@ -81,6 +83,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
   const [report, show] = useState<Report>(),
     [selected, pick] = useState<number[]>([]);
   const [group, confirmGroup] = useState(false);
+  const [policy, configure] = useState<Policy>();
   const source = useRef<unknown>(null);
   const area = useRef<HTMLHeadingElement>(null);
   async function run(job: () => Promise<void>) {
@@ -103,7 +106,9 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
   }
   function reload() {
     void run(async () => {
-      set((await request("list")).items);
+      const data = await request("list");
+      set(data.items);
+      configure(data.policy);
       ready(true);
     });
   }
@@ -122,7 +127,10 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
     void run(async () => {
       const result = await request(op, data, selected, group);
       set(result.items);
-      if (op !== "edit") {
+      if (op === "review") {
+        select((data as Lead).id);
+        say("Review saved. Check the decision below.");
+      } else if (op !== "edit") {
         archive(false);
         find("");
         select(result.items[0]?.id ?? "");
@@ -152,6 +160,9 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
         .join(" ")
         .toLowerCase()
         .includes(search.toLowerCase()),
+  );
+  filtered.sort(
+    (a, b) => (b.decision?.score ?? -1) - (a.decision?.score ?? -1),
   );
   const groups = new Map<string, Lead[]>();
   for (const e of filtered)
@@ -432,6 +443,14 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                             }}
                           >
                             <strong>{e.title || e.kind}</strong>
+                            {e.decision?.status !== "Research" && (
+                              <small>
+                                {e.decision?.status}{" "}
+                                {e.decision?.score != null
+                                  ? "· " + e.decision.score + "/100"
+                                  : ""}
+                              </small>
+                            )}
                             <span className="foot">
                               {e.provider} · {when(e.published)}
                               <ArrowRight />
@@ -444,7 +463,9 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                 </section>
                 {current && (
                   <article key={current.id}>
-                    <div className="eyebrow">{current.kind} · Unverified</div>
+                    <div className="eyebrow">
+                      {current.kind} · {current.decision?.status}
+                    </div>
                     <h2 tabIndex={-1} ref={area}>
                       {current.company}
                     </h2>
@@ -462,6 +483,14 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                         : "Publication date unknown"}{" "}
                       · Recorded {when(current.checked)}
                     </small>
+                    {policy && (
+                      <Screening
+                        lead={current}
+                        policy={policy}
+                        busy={busy}
+                        save={save}
+                      />
+                    )}
                     <form
                       onSubmit={(ev) => {
                         ev.preventDefault();

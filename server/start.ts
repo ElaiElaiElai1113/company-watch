@@ -1,3 +1,4 @@
+import { policySchema, receipts } from "./screen.ts";
 import { action } from "./leads.ts";
 import { randomUUID } from "node:crypto";
 import { readFile, mkdir, readdir, writeFile } from "node:fs/promises";
@@ -12,6 +13,7 @@ const dir = resolve(process.env.WATCH_HOME || ".watch");
 const text = z.string().trim().min(1);
 const url = text.refine((s) => webLink(s).startsWith("https://"));
 const schema = z.object({
+  screening: policySchema.prefault({}),
   paused: z.array(text).default([]),
   sources: z
     .array(z.object({ company: text, url }))
@@ -50,6 +52,7 @@ const release = await lockfile.lock(dir, { stale: 30000 });
 const secret = randomUUID();
 const { sources, projects } = config.data;
 const db = await openStore(sources, projects, join(dir, "pg"));
+await db.leads.protect(!!config.data.screening.gate);
 async function close() {
   await db.close();
   await release();
@@ -152,6 +155,8 @@ if (process.argv.includes("--check")) {
             db.leads,
             body,
             config.data!.paused.map((s) => s.toLowerCase()),
+            config.data!.screening,
+            config.data!.screening.gate ? await receipts(dir) : [],
           );
           res.end(JSON.stringify(result));
         } catch (e) {

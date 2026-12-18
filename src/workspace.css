@@ -59,6 +59,49 @@
 .career small {
   color: var(--muted);
 }
+.screen form,
+.screen fieldset,
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.screen fieldset {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 16px;
+}
+.screen legend,
+.screen summary {
+  font-weight: 750;
+  color: var(--pine);
+}
+.screen summary:before {
+  content: "+";
+}
+.screen details[open] > summary:before {
+  content: "−";
+}
+.screen summary {
+  padding: 10px 0;
+}
+.decision {
+  background: #eff4ed;
+  border-left: 3px solid var(--pine);
+  padding: 14px 18px;
+  margin: 16px 0;
+  font-size: 0.92rem;
+}
+.screen .decision a {
+  margin-top: 6px;
+}
+.screen code {
+  overflow-wrap: anywhere;
+}
+.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .starter {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
