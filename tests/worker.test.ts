@@ -41,6 +41,10 @@ test("case-insensitive exact terms avoid accidental substrings", () => {
     terms: ["book", "TWO Roles", "booking"],
   };
   assert.deepEqual(matches(entry, [p])[0].terms, ["TWO Roles", "booking"]);
+  assert.equal("verification" in matches(entry, [p])[0], false);
+  const checked = { ...p, verification: "Checked two roles locally" };
+  assert.equal(matches(entry, [checked])[0].verification, checked.verification);
+  assert.deepEqual(matches(entry, [{ ...checked, terms: ["calendar"] }]), []);
 });
 test("retry temporary failure only up to three times", async () => {
   let tries = 0;

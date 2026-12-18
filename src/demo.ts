@@ -59,8 +59,9 @@ export function start(): State {
     projects: [
       {
         name: "Court scheduler",
-        proof:
-          "Added a regression test for two participants with the same ID in different account roles.",
+        proof: "Added a regression test for group reservations.",
+        verification:
+          "I checked that an owner and a guest with the same ID count as two participants.",
         terms: ["group bookings", "participants"],
         link: "./sample.html",
       },

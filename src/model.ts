@@ -2,6 +2,7 @@ export type Source = { company: string; url: string };
 export type Project = {
   name: string;
   proof: string;
+  verification?: string;
   terms: string[];
   link?: string;
 };

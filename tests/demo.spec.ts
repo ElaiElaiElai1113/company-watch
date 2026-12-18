@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 for (const width of [1360, 390]) {
   test("demo review at " + width, async ({ page }) => {
@@ -16,6 +17,7 @@ for (const width of [1360, 390]) {
       "Each reservation supports one participant",
     );
     await expect(page.locator("article")).toContainText("regression test");
+    await expect(page.locator(".match")).toContainText("How I checked it");
     await page.evaluate(() => document.fonts.ready);
     await page.mouse.move(0, 0);
     await page.waitForTimeout(180);
@@ -38,6 +40,19 @@ for (const width of [1360, 390]) {
     await button("Export brief").click();
     const file = await download;
     expect(file.suggestedFilename()).toContain("sample-");
+    const saved = JSON.parse(await readFile(await file.path(), "utf8"));
+    expect(saved).toMatchObject({
+      format: "company-watch/1",
+      demo: true,
+      review: "saved",
+      hiring: "unknown",
+      eligibility: "unknown",
+      pay: "unknown",
+    });
+    expect(saved.matches[0].verification).toContain("same ID");
+    await expect(page.locator(".match")).toContainText(
+      saved.matches[0].verification,
+    );
     await page.getByRole("button", { name: "Dismiss", exact: true }).click();
     await button("Dismissed 1").click();
     if (width < 800) await button("Northline").click();

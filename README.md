@@ -38,6 +38,21 @@ WATCH_HOME=../my-watch npm start
 
 For a single check without a browser, stop the app and run `npm run check` with the same environment. It exits nonzero on partial failure. One process owns the database. Allow a stale lock to expire after an abrupt exit. No background schedule is created.
 
+## Bring one example to a job inquiry
+
+In each private project, use `proof` for what you personally changed. Add an optional `verification` for how you checked it. A match shows **How I checked it** when supplied. Both the browser export and local saved API carry this field on matching projects in `company-watch/1`. Older configurations still work.
+
+```json
+{
+  "name": "Fictional court scheduler",
+  "proof": "Added a regression test for group reservations.",
+  "verification": "I checked that an owner and a guest with the same ID count as two participants.",
+  "terms": ["group bookings", "participants"]
+}
+```
+
+Save the relevant update and compare the original article with the example. A group booking announcement could suggest a useful test. It gives no evidence that the company has a bug. Verify the role and the contact route separately. Keep client details out of project notes and exports. The optional [private evidence queue](https://github.com/ElaiElaiElai1113/developer-outreach-skills#optional-company-watch-integration) can carry these notes into draft review.
+
 ## Architecture
 
 ```mermaid

@@ -346,6 +346,14 @@ h2 {
 .match .eyebrow {
   color: var(--pine);
 }
+.match .verification {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.verification strong {
+  display: block;
+  color: var(--pine);
+}
 h3 {
   margin: 9px 0 3px;
   letter-spacing: -0.025em;

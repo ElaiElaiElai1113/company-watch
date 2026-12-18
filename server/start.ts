@@ -18,6 +18,7 @@ const schema = z.object({
     z.object({
       name: text,
       proof: text,
+      verification: text.optional(),
       terms: z.array(text).min(1),
       link: url.optional(),
     }),

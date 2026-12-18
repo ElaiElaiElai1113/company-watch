@@ -336,6 +336,11 @@ function App() {
                     </div>
                     <h3>{p.name}</h3>
                     <p>{p.proof}</p>
+                    {p.verification && (
+                      <p className="verification">
+                        <strong>How I checked it</strong> {p.verification}
+                      </p>
+                    )}
                     <div className="terms">
                       {p.terms.map((t) => (
                         <span key={t}>{t}</span>
