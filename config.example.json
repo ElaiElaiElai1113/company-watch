@@ -1,0 +1,19 @@
+{
+  "sources": [
+    {
+      "company": "Vercel",
+      "url": "https://vercel.com/atom"
+    },
+    {
+      "company": "Supabase",
+      "url": "https://supabase.com/rss.xml"
+    }
+  ],
+  "projects": [
+    {
+      "name": "Sample release tracker",
+      "proof": "Fictional sample. Compared typed feed revisions and tested duplicate updates.",
+      "terms": ["TypeScript", "Postgres", "release", "changelog"]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width"
+  /><title>Sample participant test</title>
+  <h1>Court scheduler</h1>
+  <p>Fictional portfolio example. Run with Node.js.</p>
+  <pre><code>import assert from 'node:assert/strict'
+const people = [
+  {role: 'owner', id: 8},
+  {role: 'guest', id: 8}
+]
+const key = p =&gt; p.role + '/' + p.id
+const selected = new Set(people.map(key))
+assert.equal(selected.size, 2)
+</code></pre>
+</html>
