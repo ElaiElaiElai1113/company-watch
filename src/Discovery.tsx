@@ -89,7 +89,8 @@ export function JobSearch({
           <code>{jobSearch(filters).href}</code>
           <small>
             Only these filters and page cursors go to Jobicy. Up to three pages,
-            once an hour. Searches start on request only.
+            once an hour. Searches start on request only and update expiry dates
+            for saved listings.
           </small>
         </div>
         <div aria-live="polite">

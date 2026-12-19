@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { openDiscovery } from "../server/jobicy.ts";
 import { getPage, publicAddress, type Reply } from "../server/jobicyHttp.ts";
 import { action, openLeads, preview } from "../server/leads.ts";
@@ -27,8 +30,8 @@ const page = (jobs: unknown[], nextCursor: string | null = null): Reply => ({
   },
 });
 const hour = 3_600_000;
-function fixture() {
-  const db = new PGlite();
+function fixture(dir?: string) {
+  const db = new PGlite(dir);
   let time = Date.parse("2026-01-05T10:00:00Z");
   const responses: (Reply | Error)[] = [],
     calls: URL[] = [];
@@ -225,6 +228,7 @@ test("hourly budget, retry-after survives reopening, manual retry starts fresh, 
 test("reject invalid or expired results, compute expiry at decision time", async (t) => {
   const { db, io, responses } = fixture();
   t.after(() => db.close());
+  await openLeads(db);
   const search = await openDiscovery(db, io);
   responses.push(
     page([
@@ -253,4 +257,107 @@ test("reject invalid or expired results, compute expiry at decision time", async
     decide(lead, policy, [], [], new Date(io.now() + 24 * hour)).status,
     "Excluded",
   );
+});
+test("reconcile saved report deadlines by provider ID and original URL without a commit, even across restart and disappearance", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cw-deadlines-"));
+  const { db, io, responses, advance } = fixture(dir);
+  let owner = db;
+  try {
+    const store = await openLeads(db),
+      search = await openDiscovery(db, io);
+    const policy = policySchema.parse({ timeZone: "UTC" });
+    const reference = (i: number) => ({
+      company: "Cedar Kite",
+      portal: "Jobicy",
+      title: "Designer",
+      url: "https://jobicy.com/jobs/" + i + "-old",
+    });
+    await store.add(
+      preview(
+        {
+          checked: "2026-01-01",
+          failures: {},
+          results: [
+            reference(1),
+            reference(2),
+            reference(3),
+            {
+              ...reference(4),
+              url: "https://jobicy.com/jobs/example-role",
+              jobicyId: 4,
+            },
+          ],
+        },
+        [],
+      ).rows,
+    );
+    const first = (await store.list()).find((r) => r.url === reference(1).url)!;
+    await store.edit(first.id, 1, { note: "Keep history", dismissed: false });
+    await store.review(
+      {
+        id: first.id,
+        version: 2,
+        facts: {
+          official: "https://example.org/careers",
+          excerpt: "Remote role",
+          checked: new Date().toISOString().slice(0, 10),
+          open: "Yes",
+          guard: "Yes",
+          location: "Yes",
+          requirements: "Yes",
+        },
+      },
+      policy,
+      [],
+    );
+    const before = (await store.list()).find((r) => r.id === first.id)!;
+    assert.equal(decide(before, policy, [], []).status, "Qualified");
+    const past = "2026-01-02T00:00:00Z",
+      future = "2099-01-02T00:00:00Z";
+    responses.push(
+      page([
+        sample(1),
+        { ...sample(1), expiryDate: past },
+        { ...sample(2), expiryDate: future },
+        { ...sample(3), expiryDate: past, url: "https://example.org/jobs/3" },
+        {
+          ...sample(4),
+          url: "https://jobicy.com/jobs/example-role",
+          expiryDate: past,
+        },
+      ]),
+    );
+    const result = await search([], await store.list(), query);
+    assert.deepEqual(
+      result.report?.rows.map((r) => r.jobicyId),
+      [2],
+    );
+    assert.match(result.health.message, /Saved deadlines updated: 3/);
+    const current = (await store.list()).find((r) => r.id === before.id)!;
+    assert.deepEqual(current, { ...before, expires: past });
+    assert.equal(decide(current, policy, [], []).status, "Excluded");
+    await db.close();
+    owner = new PGlite(dir);
+    const reopened = await openLeads(owner),
+      retry = await openDiscovery(owner, io);
+    advance();
+    responses.push(page([]));
+    await retry([], await reopened.list(), query);
+    const [slug, untouched, later, expired] = await reopened.list();
+    assert.deepEqual(expired, current);
+    assert.equal(untouched.expires, undefined);
+    assert.equal(slug.expires, past);
+    assert.equal(later.expires, future);
+    assert.equal(
+      decide(later, policy, [], [], new Date(future)).status,
+      "Excluded",
+    );
+    assert.equal(
+      decide(later, policy, [], [], new Date(io.now())).status,
+      "Research",
+    );
+  } finally {
+    await owner.close();
+    await rm(dir, { recursive: true, force: true });
+  }
 });

@@ -157,6 +157,9 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
       show(p);
       pick([]);
       confirmGroup(false);
+      // Existing imports may now have a provider deadline, even if the
+      // user never selects a new listing.
+      set((await request("list")).items);
     });
   }
   function save(op: string, data: unknown) {

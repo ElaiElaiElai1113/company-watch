@@ -38,7 +38,7 @@ Choose **Find jobs**, edit the filters and inspect the public query. **Search Jo
 
 Each workspace permits one manual pass per hour, including failed attempts. A pass requests up to three pages of 100 listings, at least one second apart. Each page has a 12-second timeout and 4 MB body limit. The app stores the last attempt, completion time, page count, recovery message and cooldown locally. It discards cursors and descriptions. After a partial result, save useful references before leaving. Use **Check availability** after the stated time, then start a fresh search. This honors longer provider retry delays. Use **Add company** or **Import report** offline. Add `"jobicy"` to `paused` and restart to disable searches and imports from this source.
 
-A changed listing slug with the same Jobicy ID is treated as already saved. Disappearing from results never erases or closes a record. Listings saved with an expiry move to **Dismissed** when expired on reload, and screening excludes them. Confirm any earlier closure manually during evidence review. There is no scheduled refresh or separate status lookup.
+A changed listing slug with the same Jobicy ID is treated as already saved. Searching also records earlier expiry dates for matching saved Jobicy references, even if you select nothing. The earliest confirmed deadline wins. Missing results never erase or close a record. Expired listings move to **Dismissed** after a search or reload, and screening excludes them. Confirm any earlier closure manually during evidence review. There is no scheduled refresh or separate status lookup.
 
 ## Check evidence before ranking
 

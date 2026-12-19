@@ -85,6 +85,45 @@ function identity(e: Reference) {
     )
     .digest("hex");
 }
+// An observed deadline can tighten an existing reference, never reopen it.
+// Read inside the transaction so imports completed during a search count too.
+export async function reconcileDeadlines(
+  db: PGlite,
+  observations: Reference[],
+) {
+  const deadlines = new Map<string, string>();
+  for (const item of observations) {
+    const date = item.expires;
+    if (!date || item.provider !== "Jobicy") continue;
+    for (const key of [listingKey(item), identity(item)]) {
+      const prior = deadlines.get(key);
+      if (!prior || Date.parse(date) < Date.parse(prior))
+        deadlines.set(key, date);
+    }
+  }
+  if (!deadlines.size) return 0;
+  return db.transaction(async (tx) => {
+    const { rows } = await tx.query<{ id: string; ref: Reference }>(
+      "SELECT id,ref FROM leads WHERE ref->>'provider'='Jobicy'",
+    );
+    let changed = 0;
+    for (const { id, ref } of rows) {
+      let expiry = ref.expires;
+      for (const key of [listingKey(ref), identity(ref)]) {
+        const value = deadlines.get(key);
+        if (value && (!expiry || Date.parse(value) < Date.parse(expiry)))
+          expiry = value;
+      }
+      if (expiry === ref.expires) continue;
+      await tx.query(
+        "UPDATE leads SET ref=jsonb_set(ref,'{expires}',to_jsonb($2::text)) WHERE id=$1",
+        [id, expiry],
+      );
+      changed++;
+    }
+    return changed;
+  });
+}
 export function preview(
   input: unknown,
   blocks: string[],
@@ -94,6 +133,7 @@ export function preview(
     skips = { duplicate: 0, paused: 0, unsupported: 0, invalid: 0 };
   const rows: Reference[] = [],
     seen = new Set(known);
+  const accepted = new Map<string, Reference>();
   for (const raw of r.results) {
     const parsed = row.safeParse(raw);
     if (!parsed.success) {
@@ -142,9 +182,18 @@ export function preview(
     };
     const id = listingKey(e);
     if (seen.has(id) || seen.has(identity(e))) {
+      const prior = accepted.get(id) ?? accepted.get(identity(e));
+      if (
+        prior &&
+        e.expires &&
+        (!prior.expires || Date.parse(e.expires) < Date.parse(prior.expires))
+      )
+        prior.expires = e.expires;
       skips.duplicate++;
       continue;
     }
+    accepted.set(id, e);
+    accepted.set(identity(e), e);
     seen.add(id);
     seen.add(identity(e));
     rows.push(e);

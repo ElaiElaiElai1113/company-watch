@@ -434,6 +434,7 @@ for (const width of [1360, 390])
     try {
       const calls: unknown[] = [],
         external: string[] = [];
+      let refreshed = false;
       let paused = false;
       await page.route("**/*", async (route) => {
         const req = route.request();
@@ -443,6 +444,7 @@ for (const width of [1360, 390])
         }
         if (req.url() !== url + "/api/workspace") return route.continue();
         const { op, data } = req.postDataJSON();
+        if (op === "list" && calls.length) refreshed = true;
         if (op !== "discover") return route.continue();
         if (!data && !paused) return route.continue();
         if (data) calls.push(data);
@@ -499,6 +501,7 @@ for (const width of [1360, 390])
       await button("Search Jobicy").press("Enter");
       await expect(page.getByText(/Partial coverage/)).toBeVisible();
       await expect(page.getByText(/Jobicy rate limit/)).toBeVisible();
+      await expect.poll(() => refreshed).toBe(true);
       expect(calls).toEqual([
         { geo: "apac", industry: "", tag: "design, Figma" },
       ]);

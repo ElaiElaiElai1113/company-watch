@@ -2,7 +2,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { PGlite } from "@electric-sql/pglite";
 import { z } from "zod";
 import { jobSearch } from "../src/jobicy.ts";
-import { preview, listingKey, type Reference } from "./leads.ts";
+import {
+  preview,
+  listingKey,
+  reconcileDeadlines,
+  type Reference,
+} from "./leads.ts";
 import { paused } from "./references.ts";
 import { getPage } from "./jobicyHttp.ts";
 
@@ -120,8 +125,7 @@ export async function openDiscovery(
       const results: unknown[] = [];
       const cursors = new Set<string>();
       const ids = new Set<number>();
-      let complete = false,
-        expired = 0;
+      let complete = false;
       for (let i = 0; i < 3; i++) {
         if (i) await io.wait();
         if (!(await unchanged())) {
@@ -170,10 +174,6 @@ export async function openDiscovery(
           const j = parsedJob.data;
           if (!ids.has(j.id)) fresh++;
           ids.add(j.id);
-          if (j.expiryDate && Date.parse(j.expiryDate) <= io.now()) {
-            expired++;
-            continue;
-          }
           results.push({
             portal: "Jobicy",
             jobicyId: j.id,
@@ -217,8 +217,18 @@ export async function openDiscovery(
         snapshot.partial = true;
         health.message = "Some listings were invalid. Check the source format.";
       }
+      // Validate source identity before applying any deadline, including those
+      // on listings we must remove from this preview.
+      const updates = await reconcileDeadlines(db, snapshot.rows);
+      const count = snapshot.rows.length;
+      snapshot.rows = snapshot.rows.filter(
+        (e) => !e.expires || Date.parse(e.expires) > io.now(),
+      );
+      const expired = count - snapshot.rows.length;
       if (expired)
         health.message += " Expired listings skipped: " + expired + ".";
+      if (updates)
+        health.message += " Saved deadlines updated: " + updates + ".";
       if (!snapshot.partial) health.success = io.now();
       await save(health);
       const saved = new Set(known.map(listingKey));
