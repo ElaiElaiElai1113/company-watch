@@ -1,11 +1,98 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { request } from "node:http";
+import { connect } from "node:net";
 import { cp, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { PGlite } from "@electric-sql/pglite";
 import { openStore } from "../server/store.ts";
 import { brief } from "../src/model.ts";
+
+test("shutdown releases a browser preconnection while an active save drains", async () => {
+  const home = await mkdtemp(join(tmpdir(), "watch-stop-"));
+  const child = spawn(process.execPath, ["server/start.ts", "--desktop"], {
+    env: { ...process.env, WATCH_HOME: home, WATCH_OLLAMA_MODEL: "" },
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  const ended = once(child, "exit");
+  const signal = AbortSignal.timeout(15000);
+  try {
+    const [line] = await Promise.race([
+      once(child.stdout, "data", { signal }),
+      ended.then(() => {
+        throw Error("Server stopped before listening");
+      }),
+    ]);
+    const origin = String(line).trim().split(" ").pop()!;
+    const html = await (await fetch(origin, { signal })).text();
+    const token = html.match(/data-token="([^"]+)"/)?.[1];
+    assert.ok(token);
+    const idle = connect(Number(new URL(origin).port), "127.0.0.1");
+    try {
+      await once(idle, "connect", { signal });
+      const body = JSON.stringify({
+        op: "manual",
+        data: {
+          company: "Harbor",
+          url: "https://harbor.example/jobs",
+          kind: "Company",
+        },
+      });
+      const save = request(origin + "/api/workspace", {
+        method: "POST",
+        signal,
+        agent: false,
+        headers: {
+          origin,
+          "x-watch-action": "1",
+          "x-workspace": token,
+          "Content-Length": Buffer.byteLength(body),
+          Expect: "100-continue",
+        },
+      });
+      const accepted = once(save, "continue", { signal });
+      save.flushHeaders();
+      await accepted;
+      // Wait for shutdown to begin before finishing the request body.
+      const closed = once(idle, "close", { signal: AbortSignal.timeout(3000) });
+      const stopped = once(child, "close", { signal });
+      child.stdin.end();
+      try {
+        await closed;
+        const response = once(save, "response", { signal });
+        save.end(body);
+        const [res] = await response;
+        assert.equal(res.statusCode, 200);
+        let json = "";
+        for await (const chunk of res) json += chunk;
+        assert.equal(JSON.parse(json).added, 1);
+        assert.equal((await stopped)[0], 0);
+      } finally {
+        save.destroy();
+      }
+    } finally {
+      idle.destroy();
+    }
+    await assert.rejects(readdir(home + ".lock"), { code: "ENOENT" });
+    const reopened = await openStore([], [], join(home, "pg"));
+    try {
+      assert.deepEqual(
+        (await reopened.leads.list()).map((lead) => lead.company),
+        ["Harbor"],
+      );
+    } finally {
+      await reopened.close();
+    }
+  } finally {
+    if (child.exitCode === null) child.kill("SIGKILL");
+    await ended;
+    await rm(home, { recursive: true, force: true });
+    await rm(home + ".lock", { recursive: true, force: true });
+  }
+});
 
 test("feed-only migration, v1 golden brief and stopped-directory rollback", async () => {
   const saved = JSON.parse(

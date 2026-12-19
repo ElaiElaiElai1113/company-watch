@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, mkdir, readdir, writeFile, rename } from "node:fs/promises";
 import { basename, dirname, join, resolve, extname } from "node:path";
 import { createServer } from "node:http";
+import type { Socket } from "node:net";
 import lockfile from "proper-lockfile";
 import { z } from "zod";
 import { openStore } from "./store.ts";
@@ -319,7 +320,21 @@ if (process.argv.includes("--check")) {
       fail(500);
     }
   });
-  const stop = () => server.close(() => void close());
+  // A browser can open a speculative connection and never send a request.
+  // Such sockets can outlive server.close()'s idle keep-alive cleanup.
+  const unused = new Set<Socket>();
+  server.on("connection", (socket) => {
+    unused.add(socket);
+    const forget = () => unused.delete(socket);
+    socket.once("data", forget);
+    socket.once("close", forget);
+  });
+  const stop = () => {
+    if (!server.listening) return;
+    server.close(() => void close());
+    // Once any bytes arrive, let HTTP finish handling the request normally.
+    for (const socket of unused) socket.destroy();
+  };
   server.listen(port, "127.0.0.1", () => {
     if (desktop) {
       const address = server.address();
