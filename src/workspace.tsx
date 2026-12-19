@@ -1,3 +1,6 @@
+import { JobSearch } from "./Discovery.tsx";
+import type { Discovery } from "../server/jobicy.ts";
+import type { Filters } from "./jobicy.ts";
 import { Contacts } from "./Contacts.tsx";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import {
@@ -39,11 +42,13 @@ export async function request<T = Result>(
     throw Error(
       response.status === 409
         ? "Another edit was saved. Copy your changes and reload."
-        : op === "contacts" && response.status === 400
-          ? "Check dates, aliases, domain and published destination. Use HTTPS for official links."
-          : response.status === 400
-            ? "Check the report, dates and public HTTPS links. Paused sources cannot be added."
-            : "Workspace unavailable. Check the server and try again.",
+        : op === "discover" && response.status === 400
+          ? "Check the filters. Use lowercase industry and region slugs, and public keywords of two or more characters."
+          : op === "contacts" && response.status === 400
+            ? "Check dates, aliases, domain and published destination. Use HTTPS for official links."
+            : response.status === 400
+              ? "Check the report, dates and public HTTPS links. Paused sources cannot be added."
+              : "Workspace unavailable. Check the server and try again.",
     );
   return response.json();
 }
@@ -88,6 +93,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
     [loaded, ready] = useState(false);
   const [report, show] = useState<Report>(),
     [selected, pick] = useState<number[]>([]);
+  const [discovery, health] = useState<Discovery>();
   const [group, confirmGroup] = useState(false);
   const [policy, configure] = useState<Policy>();
   const source = useRef<unknown>(null);
@@ -129,6 +135,30 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
     show(undefined);
     source.current = null;
   }
+  function searchJobs(query?: Filters) {
+    void run(async () => {
+      const result = await request<Discovery>("discover", query);
+      health(result);
+      if (!result.report) return;
+      const p = result.report;
+      source.current = {
+        checked: p.checked,
+        failures: p.partial ? { incomplete: true } : {},
+        results: p.rows.map((e) => ({
+          company: e.company,
+          title: e.title,
+          url: e.url,
+          portal: e.provider,
+          posted_date: e.published,
+          expires: e.expires,
+          jobicyId: e.jobicyId,
+        })),
+      };
+      show(p);
+      pick([]);
+      confirmGroup(false);
+    });
+  }
   function save(op: string, data: unknown) {
     void run(async () => {
       const result = await request(op, data, selected, group);
@@ -159,9 +189,12 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
       }
     });
   }
+  const expired = (e: Lead) =>
+    !!e.expires && Date.parse(e.expires) <= Date.now();
+  const inactive = (e: Lead) => e.dismissed || expired(e);
   const filtered = items.filter(
     (e) =>
-      e.dismissed === archived &&
+      inactive(e) === archived &&
       [e.company, e.title, e.note]
         .join(" ")
         .toLowerCase()
@@ -176,6 +209,16 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
   const current = filtered.find((e) => e.id === active) ?? filtered[0];
   const toolbar = (
     <div className="actions">
+      <button
+        disabled={busy}
+        onClick={() => {
+          navigate("discover");
+          health(undefined);
+          searchJobs();
+        }}
+      >
+        <Search /> Find jobs
+      </button>
       <button onClick={() => navigate("import")} disabled={busy}>
         <Upload /> Import report
       </button>
@@ -286,49 +329,62 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                 Save company
               </button>
             </form>
-          ) : panel === "import" ? (
+          ) : panel === "import" || panel === "discover" ? (
             <section className="sheet">
               <h2 tabIndex={-1} ref={area}>
-                Import a report
+                {panel === "discover"
+                  ? "Find jobs on Jobicy"
+                  : "Import a report"}
               </h2>
-              <p>
-                Preview Jobicy listings in a local JSON report. Only selected
-                references are saved.
-              </p>
-              <label>
-                Report file
-                <input
-                  disabled={busy}
-                  type="file"
-                  accept=".json"
-                  onChange={(ev) => {
-                    const file = ev.target.files?.[0];
-                    ev.target.value = "";
-                    show(undefined);
-                    if (!file) return;
-                    void run(async () => {
-                      if (file.size > 10_000_000)
-                        throw Error("Choose a file under 10 MB.");
-                      try {
-                        source.current = JSON.parse(
-                          new TextDecoder("utf-8", { fatal: true }).decode(
-                            await file.arrayBuffer(),
-                          ),
-                        );
-                      } catch {
-                        throw Error("Choose a valid UTF-8 JSON file.");
-                      }
-                      const p = await request<Report>(
-                        "preview",
-                        source.current,
-                      );
-                      show(p);
-                      confirmGroup(false);
-                      pick([]);
-                    });
-                  }}
+              {panel === "discover" ? (
+                <JobSearch
+                  state={discovery}
+                  busy={busy}
+                  search={searchJobs}
+                  navigate={navigate}
                 />
-              </label>
+              ) : (
+                <>
+                  <p>
+                    Preview Jobicy listings in a local JSON report. Only
+                    selected references are saved.
+                  </p>
+                  <label>
+                    Report file
+                    <input
+                      disabled={busy}
+                      type="file"
+                      accept=".json"
+                      onChange={(ev) => {
+                        const file = ev.target.files?.[0];
+                        ev.target.value = "";
+                        show(undefined);
+                        if (!file) return;
+                        void run(async () => {
+                          if (file.size > 10_000_000)
+                            throw Error("Choose a file under 10 MB.");
+                          try {
+                            source.current = JSON.parse(
+                              new TextDecoder("utf-8", { fatal: true }).decode(
+                                await file.arrayBuffer(),
+                              ),
+                            );
+                          } catch {
+                            throw Error("Choose a valid UTF-8 JSON file.");
+                          }
+                          const p = await request<Report>(
+                            "preview",
+                            source.current,
+                          );
+                          show(p);
+                          confirmGroup(false);
+                          pick([]);
+                        });
+                      }}
+                    />
+                  </label>
+                </>
+              )}
               {report && (
                 <>
                   <b>
@@ -342,28 +398,35 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                     · already saved {report.existing.filter(Boolean).length}
                   </p>
                   {report.rows.map((e, i) => (
-                    <label className="choice" key={i}>
-                      <input
-                        type="checkbox"
-                        disabled={report.existing[i] || busy}
-                        checked={selected.includes(i)}
-                        onChange={(ev) => {
-                          confirmGroup(false);
-                          return pick(
-                            ev.target.checked
-                              ? [...selected, i]
-                              : selected.filter((j) => j !== i),
-                          );
-                        }}
-                      />
-                      <span>
-                        {e.company} · {e.title}
-                        <br />
-                        <small>
-                          Jobicy · {when(e.published)} · {e.url}
-                        </small>
-                      </span>
-                    </label>
+                    <div key={i}>
+                      <label className="choice">
+                        <input
+                          type="checkbox"
+                          disabled={report.existing[i] || busy}
+                          checked={selected.includes(i)}
+                          onChange={(ev) => {
+                            confirmGroup(false);
+                            return pick(
+                              ev.target.checked
+                                ? [...selected, i]
+                                : selected.filter((j) => j !== i),
+                            );
+                          }}
+                        />
+                        <span>
+                          {e.company} · {e.title}
+                          <br />
+                          <small>
+                            Jobicy · {when(e.published)}{" "}
+                            {report.existing[i] ? " · Already saved" : ""}
+                          </small>
+                        </span>
+                      </label>
+                      <a href={e.url} target="_blank" rel="noreferrer">
+                        {e.url}
+                        <ArrowUpRight />
+                      </a>
+                    </div>
                   ))}
                   {selected.length > 1 &&
                     new Set(selected.map((i) => report.rows[i].company))
@@ -381,7 +444,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                   <button
                     disabled={busy || !selected.length}
                     onClick={() => save("commit", source.current)}
-                    className="primary"
+                    className="primary importSelection"
                   >
                     Import selected ({selected.length})
                   </button>
@@ -405,7 +468,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                     >
                       {flag ? "Dismissed" : "Research"}{" "}
                       <span>
-                        {items.filter((e) => e.dismissed === flag).length}
+                        {items.filter((e) => inactive(e) === flag).length}
                       </span>
                     </button>
                   ))}
@@ -459,6 +522,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                             )}
                             <span className="foot">
                               {e.provider} · {when(e.published)}
+                              {expired(e) ? " · Expired" : ""}
                               <ArrowRight />
                             </span>
                           </button>
@@ -489,6 +553,9 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                         : "Publication date unknown"}{" "}
                       · Recorded {when(current.checked)}
                     </small>
+                    {expired(current) && (
+                      <strong>Expired · unavailable on Jobicy</strong>
+                    )}
                     {policy && (
                       <Screening
                         lead={current}
@@ -533,7 +600,10 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                         <button className="primary" disabled={busy}>
                           Save note
                         </button>
-                        <button disabled={busy} id="archive">
+                        <button
+                          disabled={busy || expired(current)}
+                          id="archive"
+                        >
                           {archived ? "Restore" : "Dismiss"}
                         </button>
                       </div>

@@ -31,6 +31,8 @@ export type Reference = z.infer<typeof entry> & {
   provider: "Manual" | "Jobicy";
   checked: string;
   group?: string;
+  jobicyId?: number;
+  expires?: string | null;
 };
 export type Lead = Reference & {
   id: string;
@@ -56,11 +58,20 @@ const row = z.object({
   url: link,
   portal: short,
   posted_date: day.nullish(),
+  jobicyId: z.int().positive().optional(),
+  expires: z.iso.datetime({ offset: true }).nullish(),
   application_url: link.nullish(),
   apply_url: link.nullish(),
   canonical_url: link.nullish(),
   final_url: link.nullish(),
 });
+// Use provider IDs for matching without changing any existing lead ID or review digest.
+export function listingKey(e: Reference) {
+  return e.provider === "Jobicy"
+    ? "jobicy:" +
+        (e.jobicyId ?? new URL(e.url).pathname.match(/^\/jobs\/(\d+)/)?.[1])
+    : identity(e);
+}
 function identity(e: Reference) {
   const u = new URL(e.url);
   for (const key of [...u.searchParams.keys()])
@@ -108,9 +119,12 @@ export function preview(
       continue;
     }
     const u = new URL(v.url);
+    const numbered = u.pathname.match(/^\/jobs\/(\d+)(?:-[^/]+)?\/?$/);
     if (
       u.hostname !== "jobicy.com" ||
-      !/^\/jobs\/\d+(?:-[^/]+)?\/?$/.test(u.pathname)
+      (numbered
+        ? v.jobicyId !== undefined && String(v.jobicyId) !== numbered[1]
+        : !v.jobicyId || !/^\/jobs\/[a-z][a-z0-9-]*\/?$/i.test(u.pathname))
     ) {
       skips.invalid++;
       continue;
@@ -122,14 +136,17 @@ export function preview(
       provider: "Jobicy",
       url: v.url,
       published: v.posted_date,
+      jobicyId: v.jobicyId,
+      expires: v.expires,
       checked: r.checked,
     };
-    const id = identity(e);
-    if (seen.has(id)) {
+    const id = listingKey(e);
+    if (seen.has(id) || seen.has(identity(e))) {
       skips.duplicate++;
       continue;
     }
     seen.add(id);
+    seen.add(identity(e));
     rows.push(e);
   }
   return {
@@ -193,7 +210,21 @@ export async function openLeads(db: PGlite) {
   async function add(rows: Reference[]) {
     return db.transaction(async (tx) => {
       let count = 0;
-      for (const e of rows)
+      const known = new Set(
+        (
+          await tx.query<{ ref: Reference }>(
+            "SELECT ref FROM leads WHERE ref->>'provider'='Jobicy'",
+          )
+        ).rows.map(({ ref }) => listingKey(ref)),
+      );
+      for (const e of rows) {
+        if (
+          e.provider === "Jobicy" &&
+          (known.has(listingKey(e)) ||
+            (e.expires && Date.parse(e.expires) <= Date.now()))
+        )
+          continue;
+        known.add(listingKey(e));
         count +=
           (
             await tx.query(
@@ -201,6 +232,7 @@ export async function openLeads(db: PGlite) {
               [identity(e), e],
             )
           ).affectedRows ?? 0;
+      }
       return count;
     });
   }
@@ -241,9 +273,16 @@ export async function action(
     case "commit": {
       // Commit the same sanitized snapshot shown in preview, with stable selection indices.
       const p = preview(body.data, blocks);
-      const known = new Set((await store.list()).map((e) => e.id));
+      const known = new Set(
+        (await store.list()).flatMap((e) => [e.id, listingKey(e)]),
+      );
       if (body.op === "preview")
-        return { ...p, existing: p.rows.map((e) => known.has(identity(e))) };
+        return {
+          ...p,
+          existing: p.rows.map(
+            (e) => known.has(identity(e)) || known.has(listingKey(e)),
+          ),
+        };
       const { selected, group } = z
         .object({
           group: z.boolean().default(false),

@@ -32,6 +32,14 @@ An empty home starts without feeds. To preview a local UTF-8 JSON report (under 
 
 Add an optional `paused` array of lowercase provider names or domains to config.json to skip them at import. Keep the app private. Shut it down before backing up the entire home. To roll back, stop the app, preserve the newer home separately and restore a complete backup with its corresponding version. A missing configuration in an existing home stops startup to avoid losing state.
 
+## Find remote jobs locally
+
+Choose **Find jobs**, edit the filters and inspect the public query. **Search Jobicy** sends it to the [Jobicy public jobs API](https://jobicy.com/jobs-rss-feed). Avoid personal information. The API covers recent remote listings and may miss employers or regions. Follow each original Jobicy link to verify availability. Only selected references enter research. They grant no approval to apply.
+
+Each workspace permits one manual pass per hour, including failed attempts. A pass requests up to three pages of 100 listings, at least one second apart. Each page has a 12-second timeout and 4 MB body limit. The app stores the last attempt, completion time, page count, recovery message and cooldown locally. It discards cursors and descriptions. After a partial result, save useful references before leaving. Use **Check availability** after the stated time, then start a fresh search. This honors longer provider retry delays. Use **Add company** or **Import report** offline. Add `"jobicy"` to `paused` and restart to disable searches and imports from this source.
+
+A changed listing slug with the same Jobicy ID is treated as already saved. Disappearing from results never erases or closes a record. Listings saved with an expiry move to **Dismissed** when expired on reload, and screening excludes them. Confirm any earlier closure manually during evidence review. There is no scheduled refresh or separate status lookup.
+
 ## Check evidence before ranking
 
 On a vacancy or invitation, expand **Review evidence**. Record the original URL and short evidence for the role, date, location, requirements and pay. Only enter a base amount after verifying that it is guaranteed. For non-hourly rates enter confirmed paid hours per week. Foreign rates require today's dated source and units of the source currency per unit of the workspace currency. Only qualified jobs with evidence for a fit score enter the ranked list. Scores use the weighted values printed on each decision. Same-employer groups stay together. An invitation never qualifies as a job. Exploratory means eligibility or pay is on hold. No decision grants contact permission.

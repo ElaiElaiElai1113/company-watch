@@ -190,6 +190,8 @@ export function decide(
   results: Receipt[],
   now = new Date(),
 ): Decision {
+  if (lead.expires && Date.parse(lead.expires) <= now.valueOf())
+    return { status: "Excluded", reasons: ["Jobicy listing expired"] };
   const item = lead.reviews?.[0];
   if (!item)
     return { status: "Research", reasons: ["Check original evidence"] };

@@ -425,3 +425,108 @@ for (const width of [1360, 390])
       await stop();
     }
   });
+
+for (const width of [1360, 390])
+  test("Jobicy discovery " + width, async ({ page }, info) => {
+    const home = await mkdtemp(join(tmpdir(), "jobs-e2e-"));
+    const url = "http://127.0.0.1:4696";
+    const stop = await local("4696", home);
+    try {
+      const calls: unknown[] = [],
+        external: string[] = [];
+      let paused = false;
+      await page.route("**/*", async (route) => {
+        const req = route.request();
+        if (!req.url().startsWith(url + "/")) {
+          external.push(req.url());
+          return route.abort();
+        }
+        if (req.url() !== url + "/api/workspace") return route.continue();
+        const { op, data } = req.postDataJSON();
+        if (op !== "discover") return route.continue();
+        if (!data && !paused) return route.continue();
+        if (data) calls.push(data);
+        const checked = "2026-01-01T12:00:00Z";
+        await route.fulfill({
+          json: {
+            paused,
+            health: {
+              message: "Jobicy rate limit reached. Wait before trying again.",
+              attempt: Date.now(),
+              until: Date.now() + 3600000,
+              pages: 1,
+            },
+            report: data
+              ? {
+                  checked,
+                  partial: true,
+                  existing: [true, false, false],
+                  skips: {
+                    duplicate: 1,
+                    invalid: 0,
+                    paused: 0,
+                    unsupported: 0,
+                  },
+                  rows: [1, 2, 3].map((i) => ({
+                    kind: "Vacancy",
+                    provider: "Jobicy",
+                    company: "Cedar Kite",
+                    jobicyId: i,
+                    title: "Designer " + i,
+                    published: checked,
+                    checked,
+                    url: "https://jobicy.com/jobs/" + i + "-design",
+                  })),
+                }
+              : undefined,
+          },
+        });
+      });
+      await page.setViewportSize({ width, height: 930 });
+      await page.goto(url);
+      const button = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      await expect(button("Find jobs")).toBeEnabled();
+      await button("Find jobs").press("Enter");
+      await expect(button("Search Jobicy")).toBeEnabled();
+      await page.getByLabel("Keywords").fill("design, Figma");
+      await page.getByLabel("Region").fill("apac");
+      await page.getByLabel("Industry").fill("");
+      await expect(page.locator("code")).toHaveText(
+        "https://jobicy.com/api/jobs?count=100&geo=apac&tag=design%2C+Figma",
+      );
+      expect(calls).toEqual([]);
+      await button("Search Jobicy").press("Enter");
+      await expect(page.getByText(/Partial coverage/)).toBeVisible();
+      await expect(page.getByText(/Jobicy rate limit/)).toBeVisible();
+      expect(calls).toEqual([
+        { geo: "apac", industry: "", tag: "design, Figma" },
+      ]);
+      await expect(page.getByRole("checkbox").first()).toBeDisabled();
+      await page.getByRole("checkbox").nth(1).check();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await page.screenshot({
+        path: info.outputPath("discovery.png"),
+        fullPage: true,
+      });
+      await button("Import selected (1)").click();
+      await expect(button("Research 1")).toBeVisible();
+      await page.getByRole("button", { name: /Designer 2/ }).click();
+      await expect(page.getByRole("link", { name: /Jobicy/i })).toHaveAttribute(
+        "href",
+        "https://jobicy.com/jobs/2-design",
+      );
+      paused = true;
+      await button("Find jobs").click();
+      await expect(button("Search Jobicy")).toBeDisabled();
+      await expect(page.getByText(/Jobicy is paused/)).toBeVisible();
+      await button("Add company").click();
+      await expect(page.getByLabel("Company name")).toBeVisible();
+      expect(calls).toHaveLength(1);
+      expect(external).toEqual([]);
+    } finally {
+      await stop();
+    }
+  });

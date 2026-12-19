@@ -1,3 +1,4 @@
+import { openDiscovery } from "./jobicy.ts";
 import { openWriting } from "./writing.ts";
 import { openContacts } from "./contacts.ts";
 import { openLeads } from "./leads.ts";
@@ -126,6 +127,7 @@ export async function openStore(
   }
   return {
     leads: await openLeads(db),
+    discover: await openDiscovery(db),
     contacts: await openContacts(db),
     writing: await openWriting(db),
     check,

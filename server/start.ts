@@ -166,6 +166,27 @@ if (process.argv.includes("--check")) {
               Buffer.concat(chunks),
             ),
           );
+          if (
+            body?.op === "discover" ||
+            body?.op === "commit" ||
+            body?.op === "preview"
+          ) {
+            if (req.headers.origin !== origin && body.op === "discover")
+              return fail(403);
+            const unchanged = async () =>
+              (await readFile(join(dir, "config.json"), "utf8")) === raw;
+            if (!(await unchanged())) return fail(409);
+            if (body.op === "discover") {
+              const result = await db.discover(
+                config.data!.paused.map((s) => s.toLowerCase()),
+                await db.leads.list(),
+                body.data,
+                unchanged,
+              );
+              res.end(JSON.stringify(result));
+              return;
+            }
+          }
           if (body?.op === "contacts" || body?.op === "writing") {
             if (req.headers.origin !== origin) return fail(403);
             if (
