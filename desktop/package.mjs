@@ -59,6 +59,12 @@ function include(file, from = file) {
 
 try {
   include("node.exe", process.execPath);
+  // Upstream https://raw.githubusercontent.com/lddubeau/saxes/v6.0.0/LICENSE
+  assert.equal(
+    sha("desktop/saxes-LICENSE.txt"),
+    "0fac2374380621b22e6b50451057721a9c52935b02d16d106a9f04897f061d0e",
+  );
+  include("node_modules/saxes/LICENSE", "desktop/saxes-LICENSE.txt");
   include("Node-LICENSE.txt", join(dirname(process.execPath), "LICENSE"));
   include("LICENSE");
   include("desktop/workspace.mjs");

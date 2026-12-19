@@ -53,7 +53,10 @@ try {
         $controls['stop'].PerformClick()
     } else {
         $copies = [IO.Directory]::CreateDirectory((Join-Path $env:PILOT_DIR 'Copies'))
-        $window.Run($env:PILOT_ACTION, $env:PILOT_FROM, $copies.FullName)
+        $destination = if ($env:PILOT_ACTION -eq 'reconcile') {
+            Join-Path $env:PILOT_DIR 'Test data\Workspace'
+        } else { $copies.FullName }
+        $window.Run($env:PILOT_ACTION, $env:PILOT_FROM, $destination)
     }
     Wait-ForWindow { $controls['choose'].Enabled }
     Write-Output $controls['status'].Text

@@ -49,7 +49,7 @@ const code = (path) => hash(join(path, "private-session.txt"));
 const ready = join(dir, "ready"),
   done = join(dir, "done");
 let browser;
-async function serve(first) {
+async function serve(first, stage) {
   const session = run(first ? "serve" : "close");
   try {
     while (!existsSync(ready))
@@ -91,6 +91,44 @@ async function serve(first) {
       .getByText("Fictional Transit", { exact: true })
       .first()
       .waitFor();
+    if (stage) {
+      const headers = {
+        origin: url,
+        "x-watch-action": "1",
+        "x-workspace": await page.locator("html").getAttribute("data-token"),
+      };
+      const post = (op, data) =>
+        page.request.post(url + "/api/workspace", {
+          headers,
+          data: { op, data },
+        });
+      const [lead] = (await (await post("list")).json()).items;
+      const query = {
+        id: lead.id,
+        leadVersion: lead.version,
+        version: 0,
+        operation: "load",
+      };
+      if (stage === "newer")
+        Object.assign(query, {
+          operation: "stop",
+          stop: {
+            status: "Opt-out",
+            reference: "Synthetic refusal",
+            checked: "2024-01-01",
+            domain: "transit.example",
+          },
+        });
+      const review = await post("contacts", query);
+      if (stage === "held") {
+        assert.equal(review.status(), 423);
+        assert.equal((await post("writing", query)).status(), 423);
+      } else {
+        const decision = await review.json();
+        assert.equal(decision.status, "Blocked");
+        assert.match(decision.reasons.join(" "), /Opt-out/);
+      }
+    }
     assert.deepEqual(external, []);
     await page.close();
   } finally {
@@ -129,10 +167,32 @@ try {
   assert.ok(!existsSync(join(backup, "Workspace", "private-session.txt")));
   renameSync(app, app + ".previous");
   await run("install");
-  await serve(false);
+  await serve(false, "newer");
   assert.notEqual(code(home), before);
   console.log(
     "Missing config guard, interrupted upgrade recovery, restart, session rotation and window close passed.",
+  );
+  const partial = join(copies, ".watch-partial-sample");
+  renameSync(backup, partial);
+  assert.match(await run("restore", partial), /Backup incomplete/);
+  renameSync(partial, backup);
+  for (const file of [
+    join(backup, "backup-complete.json"),
+    join(backup, "Workspace", "pg", "PG_VERSION"),
+  ]) {
+    renameSync(file, file + ".missing");
+    assert.match(await run("restore", backup), /Backup incomplete/);
+    renameSync(file + ".missing", file);
+  }
+  const config = join(backup, "Workspace", "config.json");
+  const saved = readFileSync(config);
+  writeFileSync(config, "{}");
+  assert.match(await run("restore", backup), /Backup incomplete/);
+  writeFileSync(config, saved);
+  assert.match(await run("preview", backup), /Verified backup/);
+  assert.deepEqual(readdirSync(copies), [backup.slice(copies.length + 1)]);
+  console.log(
+    "Interrupted, missing marker, missing database file and changed bytes refused. Verified preview made no copy.",
   );
   assert.match(await run("restore", backup), /Restored to a new folder/);
   const copy = join(
@@ -142,7 +202,12 @@ try {
   assert.notEqual(copy, home);
   assert.ok(!existsSync(join(copy, "private-session.txt")));
   writeFileSync(join(dir, "Test data", "last-folder.txt"), copy);
-  await serve(false);
+  await serve(false, "held");
+  assert.match(await run("reconcile", copy), /Restrictions imported/);
+  await serve(false, "reconciled");
+  console.log(
+    "Restored contact and drafting hold, then persistent opt-out imported from the newer original.",
+  );
   assert.notEqual(code(home), code(copy));
   assert.ok(!existsSync(copy + ".lock"));
   const extra = join(app, "unexpected.txt");

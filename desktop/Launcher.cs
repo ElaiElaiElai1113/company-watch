@@ -12,7 +12,7 @@ public sealed class Launcher : Form {
     readonly bool autoOpen;
     readonly TextBox folder = new TextBox { ReadOnly = true, AccessibleName = "Selected workspace", Name = "folder" };
     readonly Label status = new Label { Name = "status" };
-    readonly Button start, choose, backup, restore, reopen, copy, stop;
+    readonly Button start, choose, backup, restore, reopen, copy, stop, reconcile;
     Process child;
     string address;
     bool closing;
@@ -64,8 +64,9 @@ public sealed class Launcher : Form {
             var path = Pick("Choose a private empty folder or an existing workspace.");
             if (path == null) return;
             folder.Text = path;
-            start.Enabled = backup.Enabled = true;
-            status.Text = "Ready to start. Check your folder above.";
+            RefreshButtons();
+            status.Text = RecoveryPending() ? "Research only. Reconcile with your original before contact review." :
+                "Ready to start. Check your folder above.";
         });
         stop = Action("stop", "S&top workspace", 373, 129, 181, (s,e) => Stop());
         Place(status, 24, 182, 530, 52);
@@ -87,7 +88,16 @@ public sealed class Launcher : Form {
             var from = Pick("Select a Backup folder made by Company Watch.");
             if (from == null) return;
             var parent = Pick("Choose where to create a new restored workspace.");
-            if (parent != null) Run("restore", from, parent);
+            if (parent != null) Run("preview", from, parent);
+        });
+        reconcile = Action("reconcile", "Re&concile...", 373, 297, 181, (s,e) => {
+            var original = Pick("Select the stopped original workspace with the latest contact restrictions.");
+            if (original == null) return;
+            if (MessageBox.Show(this, "Import contact restrictions from:\n" + original +
+                "\n\nConfirm you checked newer messages, opt-outs and bounces and recorded them in the original. " +
+                "Retire the original after this switch. Changed routes will stay on hold.",
+                "Reconcile restored workspace", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) == DialogResult.OK) Run("reconcile", folder.Text, original);
         });
         Place(new Label { Text = "Stop before copying. Use a private local drive. Files are unencrypted." },
               24, 348, 536, 36);
@@ -98,7 +108,8 @@ public sealed class Launcher : Form {
                 if (!File.Exists(Path.Combine(folder.Text, "config.json")))
                     throw new IOException();
             } else folder.Text = Directory.CreateDirectory(Path.Combine(data, "Workspace")).FullName;
-            status.Text = "Start to open Company Watch in your browser. Practice is available there.";
+            status.Text = RecoveryPending() ? "Research only. Reconcile with your original before contact review." :
+                "Start to open Company Watch in your browser. Practice is available there.";
         } catch {
             folder.Text = "";
             status.Text = "Saved workspace unavailable. Choose a folder or restore a backup.";
@@ -118,9 +129,15 @@ public sealed class Launcher : Form {
         }
     }
 
+    bool RecoveryPending() {
+        return folder.Text.Length > 0 && File.Exists(Path.Combine(folder.Text, "restore-pending.json"));
+    }
+
     void RefreshButtons() {
         choose.Enabled = restore.Enabled = child == null;
-        start.Enabled = backup.Enabled = child == null && folder.Text.Length > 0;
+        start.Enabled = child == null && folder.Text.Length > 0;
+        backup.Enabled = start.Enabled && !RecoveryPending();
+        reconcile.Enabled = start.Enabled && RecoveryPending();
         start.BackColor = start.Enabled ? Color.FromArgb(22, 93, 74) : SystemColors.Control;
         stop.Enabled = reopen.Enabled = copy.Enabled = address != null;
     }
@@ -150,7 +167,7 @@ public sealed class Launcher : Form {
         info.EnvironmentVariables.Remove("NODE_PATH");
         info.EnvironmentVariables["WATCH_HOME"] = source;
         info.EnvironmentVariables["WATCH_DESTINATION"] = destination ?? "";
-        status.Text = serving ? "Opening workspace..." : "Copying private files. Please wait...";
+        status.Text = serving ? "Opening workspace..." : "Checking private files. Please wait...";
         try {
             child = Process.Start(info);
             RefreshButtons();
@@ -159,7 +176,9 @@ public sealed class Launcher : Form {
             bool ready = message != null && Regex.IsMatch(message, @"^Private workspace at http://127\.0\.0\.1:\d+$");
             if (serving && ready) {
                 address = message.Split(' ')[3];
-                status.Text = "Running at " + address + "\nUse Copy session code to unlock your profile.";
+                status.Text = "Running at " + address + (RecoveryPending() ?
+                    "\nResearch only. Stop and reconcile before contact review." :
+                    "\nUse Copy session code to unlock your profile.");
                 try { File.WriteAllText(settings, folder.Text); }
                 catch { status.Text = "Running at " + address + "\nChoose this folder again next time."; }
                 RefreshButtons();
@@ -173,15 +192,29 @@ public sealed class Launcher : Form {
             if (child.ExitCode != 0 || message == null || (serving && !ready)) {
                 status.Text = error.Contains("ELOCKED") ?
                     "Workspace busy. Close the other copy and retry. After an interruption wait 30 seconds." :
+                    action == "preview" || action == "restore" ?
+                    "Backup incomplete, changed or unavailable. Use a complete backup and separate destination." :
+                    action == "reconcile" ?
+                    "Still on hold. Check the original folder, configuration and contact history. See recovery instructions." :
                     error.Contains("Missing config.json") ?
                     "Missing config.json. Choose the right folder or restore a backup." :
                     "Could not open or copy. Check the folder, configuration, permissions and free space. Use a separate local destination.";
             } else if (serving) {
                 status.Text = address == null ? "Stopped. You can close the browser tab." :
                     "Workspace closed unexpectedly. Retry in 30 seconds.";
+            } else if (action == "preview") {
+                status.Text = "Verified backup. " + message;
+                if (autoOpen && !closing && MessageBox.Show(this,
+                    message + "\n\nRestore into a new folder under:\n" + destination +
+                    "\n\nOnly research is available until you reconcile newer restrictions with the stopped original.",
+                    "Restore preview", MessageBoxButtons.OKCancel, MessageBoxIcon.Information,
+                    MessageBoxDefaultButton.Button2) == DialogResult.OK)
+                    BeginInvoke(new MethodInvoker(() => Run("restore", source, destination)));
             } else if (action == "restore") {
                 folder.Text = message;
-                status.Text = "Restored to a new folder. Start to check your saved work.";
+                status.Text = "Restored to a new folder. Research only until you reconcile with your original.";
+            } else if (action == "reconcile") {
+                status.Text = "Restrictions imported. Use this folder for future work. Recheck routes before drafting.";
             } else {
                 status.Text = "Backup created in the chosen folder: " + Path.GetFileName(message);
             }

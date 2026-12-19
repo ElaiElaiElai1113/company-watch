@@ -3,7 +3,7 @@ import { policySchema, receipts, configured, effective } from "./screen.ts";
 import { action } from "./leads.ts";
 import { randomUUID } from "node:crypto";
 import { readFile, mkdir, readdir, writeFile, rename } from "node:fs/promises";
-import { join, resolve, extname } from "node:path";
+import { basename, dirname, join, resolve, extname } from "node:path";
 import { createServer } from "node:http";
 import lockfile from "proper-lockfile";
 import { z } from "zod";
@@ -32,6 +32,14 @@ const schema = z.object({
   ),
 });
 await mkdir(dir, { recursive: true });
+const parent = dirname(dir);
+if (
+  [dir, parent].some((p) => basename(p).startsWith(".watch-partial-")) ||
+  (basename(dir).toLowerCase() === "workspace" &&
+    (await readdir(parent)).includes("backup-complete.json"))
+)
+  throw Error("Restore the complete backup first.");
+const recovering = (await readdir(dir)).includes("restore-pending.json");
 const raw = await readFile(join(dir, "config.json"), "utf8").catch(
   async (err) => {
     if (err.code === "ENOENT") {
@@ -241,6 +249,7 @@ if (process.argv.includes("--check")) {
             const active = effective(policy, saved);
             if (body?.op === "contacts" || body?.op === "writing") {
               if (req.headers.origin !== origin) return fail(403);
+              if (recovering) return fail(423);
               if (
                 (settings.connected || body.op === "writing") &&
                 req.headers["x-private-session"] !== privateSecret

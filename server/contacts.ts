@@ -115,6 +115,9 @@ async function readRows<T>(dir: string, file: string, schema: z.ZodType<T>) {
   }
 }
 
+export const historyRows = (dir: string) =>
+  readRows(dir, "contact-history.json", stopSchema);
+
 function normalized(v: string) {
   return v
     .normalize("NFKC")
@@ -413,7 +416,7 @@ export async function contactDecision(
     reasons.push("Recheck the opportunity before preparation.");
   if (connected) {
     try {
-      const rows = await readRows(dir, "contact-history.json", stopSchema);
+      const rows = await historyRows(dir);
       if (rows.some((s) => s.checked > today)) throw Error();
       const records = rows.map((s) => ({ id: hash(s), record: s }));
       await tx.query(

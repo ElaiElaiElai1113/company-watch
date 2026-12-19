@@ -47,6 +47,10 @@ export async function request<T = Result>(
     body: JSON.stringify({ op, data, selected, group }),
   });
   if (response.status === 401) throw Error("Locked");
+  if (response.status === 423)
+    throw Error(
+      "Restored workspace. Contact review and writing are paused. Stop the workspace and choose Reconcile in the desktop window.",
+    );
   if (op === "feed" && !response.ok)
     throw Error(
       response.status === 422
