@@ -246,7 +246,13 @@ export function Writing({
       const message = e instanceof Error ? e.message : "";
       if (message === "Locked") {
         code.current = "";
-        fail("Check the private code in private-session.txt and try again.");
+        fail(
+          "Check the private code. Use Copy session code in the desktop window or open private-session.txt and try again.",
+        );
+      } else if (e instanceof TypeError) {
+        fail(
+          "Connection lost. Check the desktop window. Keep a private copy of any edits before reloading and check the saved version before trying again.",
+        );
       } else
         fail(
           operation === "save"
@@ -280,8 +286,19 @@ export function Writing({
       !String(fields.get("body")).includes(String(fields.get("claim")).trim())
     ) {
       fail(
-        "Include that exact claim in your message or revise the evidence link.",
+        "Include that exact claim in your message or copy the matching sentence into Exact claim.",
       );
+      status.current?.focus();
+      return;
+    }
+    if (
+      fields.get("verdict") === "Ready for human review" &&
+      !fields.has("reviewed")
+    ) {
+      fail(
+        "Read the message aloud and confirm the final review, or choose Changes needed to keep working.",
+      );
+      status.current?.focus();
       return;
     }
     void run("save", {
@@ -374,7 +391,8 @@ export function Writing({
               <input name="code" type="password" autoComplete="off" required />
             </label>
             <small>
-              Use private-session.txt in this workspace. The code changes after
+              Choose Copy session code in the desktop window or open
+              private-session.txt in this workspace. The code changes after
               restart.
             </small>
             <button>Open private records</button>
@@ -442,7 +460,12 @@ export function Writing({
                   onSubmit={save}
                   onChange={(e) => edit(new FormData(e.currentTarget))}
                 >
-                  {latest && <b>New version · Review changes before saving</b>}
+                  {latest && (
+                    <b>
+                      Editing a new version · Your saved message is unchanged
+                      until you save again.
+                    </b>
+                  )}
                   <label>
                     Unsent message
                     <textarea

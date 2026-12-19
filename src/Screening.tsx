@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { Lead } from "../server/leads.ts";
 import type { Policy, Evidence } from "../server/screen.ts";
 import type { Profile } from "../server/profile.ts";
@@ -35,6 +36,12 @@ export function Screening({
     v = latest?.facts,
     d = lead.decision;
   const preferences = policy.guided?.preferences;
+  const decision = useRef<HTMLDivElement>(null);
+  const lastReview = useRef(latest?.revision);
+  useEffect(() => {
+    if (lastReview.current !== latest?.revision) decision.current?.focus();
+    lastReview.current = latest?.revision;
+  }, [latest?.revision]);
   const target = policy.guided?.locked ? undefined : preferences?.pay;
   const check = (
     name: "guard" | "open" | "location" | "requirements",
@@ -82,13 +89,19 @@ export function Screening({
     );
   return (
     <section className="screen">
-      <div className="decision" aria-live="polite">
+      <div className="decision" aria-live="polite" tabIndex={-1} ref={decision}>
         <strong>
           {d?.status}
           {d?.score != null ? " · Fit " + d.score + "/100" : ""}
         </strong>
         <p>{d?.reasons.join(" · ")}</p>
         {d?.rate && <p>{d.rate}</p>}
+        {d && ["Invited", "Qualified", "Exploratory"].includes(d.status) && (
+          <p>
+            Next, open Route &amp; contact history to check how the employer
+            accepts inquiries and whether you’ve already been in touch.
+          </p>
+        )}
         {v?.fit && d?.score != null && (
           <small>
             {weights.map((weight, i) => weight + " × " + v.fit![i]).join(" + ")}

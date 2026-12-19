@@ -52,7 +52,8 @@ public sealed class Launcher : Form {
         BackColor = Color.White;
         ForeColor = Color.FromArgb(25, 52, 49);
         Place(new Label { Text = "Your private workspace", Font = new Font(Font.FontFamily, 16, FontStyle.Bold) },
-              22, 17, 532, 36);
+              22, 17, 344, 36);
+        Action("guide", "First inquiry &guide", 373, 12, 181, (s,e) => OpenGuide());
         Place(new Label { Text = "Choose an empty folder to start fresh or reopen an existing workspace." },
               24, 60, 536, 27);
         Place(folder, 25, 90, 528, 28);
@@ -71,7 +72,7 @@ public sealed class Launcher : Form {
         stop = Action("stop", "S&top workspace", 373, 129, 181, (s,e) => Stop());
         Place(status, 24, 182, 530, 52);
         reopen = Action("reopen", "&Open browser", 24, 238, 164, (s,e) => OpenBrowser());
-        copy = Action("copy", "Copy &session code", 197, 238, 167, (s,e) => {
+        copy = Action("copy", "Cop&y session code", 197, 238, 167, (s,e) => {
             try {
                 Clipboard.SetText(File.ReadAllText(Path.Combine(folder.Text, "private-session.txt")));
                 status.Text = "Code copied. Paste it only in Company Watch. It changes at each start.\n" + address;
@@ -133,6 +134,30 @@ public sealed class Launcher : Form {
         return folder.Text.Length > 0 && File.Exists(Path.Combine(folder.Text, "restore-pending.json"));
     }
 
+    // Read the embedded guide independently of the selected workspace.
+    void OpenGuide() {
+        foreach (var open in OwnedForms) {
+            if (open.Name == "guide") { open.Activate(); return; }
+        }
+        var guide = new Form {
+            Name = "guide", Text = "First inquiry guide", Font = Font,
+            Size = new Size(600, 520), StartPosition = FormStartPosition.CenterParent,
+            Opacity = Opacity, ShowInTaskbar = ShowInTaskbar
+        };
+        using (var file = typeof(Launcher).Assembly.GetManifestResourceStream("guide.txt"))
+        using (var reader = new StreamReader(file)) {
+            var text = new TextBox {
+                Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
+                BackColor = Color.White, AccessibleName = "First inquiry guide",
+                Dock = DockStyle.Fill,
+                Text = reader.ReadToEnd().Replace("\r\n", "\n").Replace("\n", "\r\n")
+            };
+            text.Select(0, 0);
+            guide.Controls.Add(text);
+        }
+        guide.Show(this);
+    }
+
     void RefreshButtons() {
         choose.Enabled = restore.Enabled = child == null;
         start.Enabled = child == null && folder.Text.Length > 0;
@@ -178,7 +203,7 @@ public sealed class Launcher : Form {
                 address = message.Split(' ')[3];
                 status.Text = "Running at " + address + (RecoveryPending() ?
                     "\nResearch only. Stop and reconcile before contact review." :
-                    "\nUse Copy session code to unlock your profile.");
+                    "\nUse Copy session code for your profile and writing.");
                 try { File.WriteAllText(settings, folder.Text); }
                 catch { status.Text = "Running at " + address + "\nChoose this folder again next time."; }
                 RefreshButtons();

@@ -2,6 +2,17 @@
   padding-bottom: 50px;
   overflow-wrap: anywhere;
 }
+.career .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.career .empty button {
+  margin-top: 10px;
+}
 .feed-manager {
   padding-bottom: 14px;
 }
@@ -129,10 +140,10 @@
   color: var(--pine);
 }
 .screen summary:before {
-  content: "+";
+  content: "+" / "";
 }
 .screen details[open] > summary:before {
-  content: "−";
+  content: "−" / "";
 }
 .screen summary {
   padding: 10px 0;

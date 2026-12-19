@@ -179,7 +179,7 @@ export function Setup({ policy, known, code, onSaved, onExit }: Props) {
       const message = e instanceof Error ? e.message : "Try again.";
       fail(
         message === "Locked"
-          ? "Use the current code in private-session.txt."
+          ? "Use Copy session code in the desktop window or find the current code in private-session.txt."
           : message,
       );
       requestAnimationFrame(() => feedback.current?.focus());
@@ -247,7 +247,7 @@ export function Setup({ policy, known, code, onSaved, onExit }: Props) {
           <p>
             {code
               ? "Your current session is active."
-              : "Open private-session.txt in your workspace folder and enter the current code."}{" "}
+              : "Choose Copy session code in the desktop window or open private-session.txt in your workspace folder. Paste the current code below."}{" "}
             Your profile stays in this unencrypted local workspace. Use a
             trusted computer.
           </p>

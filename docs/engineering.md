@@ -43,10 +43,13 @@ Run [the build and suites](../README.md#tests) with Node 24. Dependency and brow
 | Node | Concurrent saves, replay, expiry, malformed data, prior contact, drafts, restrictions, cooldowns and retries |
 | Release | Earlier feed schema, stopped-copy rollback, v1 golden brief, public bundle paths and markers, PNG metadata |
 | Chromium | Keyboard and preset edits, 1360 and 390 CSS pixels, extra 320 practice pass, demo reset, timeout recovery, export and local journeys |
+| Desktop | [Windows smoke](windows.md#maintainer-build-and-checks), offline guide, keyboard-only browser journey at 320 and 1280 pixels, unsent draft across restart, restore and opt-out checks |
 
 To refresh screenshots, set the environment variable `CAPTURE` to an empty directory and run `npx playwright test tests/demo.spec.ts`. Inspect `comparison-1360.png`, `blocked-390.png` and `design-390.png` before copying them to this folder as `demo.png`, `blocked.png` and `design.png`. Use fictional inputs only. Viewport emulation cannot establish hardware or screen-reader support.
 
 Keep changes focused. Include a reproducer and regression test. Describe the decision that changed and which environments were checked. Before publication review the diff, author metadata, dependency lock, workflow action versions, archive and every static asset for private data. Automated string checks cannot establish that a story or screenshot is safe. Check hosting hooks and publish only the approved revision and target. Confirm hosted CI and repeat the sample journey on the actual deployment separately.
+
+For the Windows guide images, run `npx playwright test --grep "offline first inquiry"` and inspect the fictional `first-steps.png` and `inquiry.png` under `test-results/` before copying to `docs/`. Run the PNG metadata check again. [The pilot protocol](pilot.md) tracks the human checks separately.
 
 ## Change log
 

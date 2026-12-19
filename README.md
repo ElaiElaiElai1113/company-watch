@@ -2,9 +2,9 @@
 
 Find employers, check whether they welcome introductions and draft an inquiry. Keep evidence, work samples and contact history on your computer. Company Watch never sends messages or applies for you.
 
-**[Try the fictional feed demo](https://company-watch-blush.vercel.app/)** · [Run guided practice from source](#one-minute-practice) · [Start a private workspace](#start-an-employer-list)
+**[Try the fictional feed demo](https://company-watch-blush.vercel.app/)** · [Write your first inquiry](docs/first-inquiry.md) · [Build from source](#one-minute-practice)
 
-The hosted link covers the original feed walkthrough. The two stories below are included in this source build. A [Windows x64 desktop pilot](docs/windows.md) can also be built locally. There is no public binary release.
+The hosted link covers the original feed walkthrough. The two stories below are included in this source build. The [Windows x64 desktop pilot](docs/windows.md) includes offline instructions and manual drafting. It is unsigned and has no public download. First-time user and screen-reader testing remain [open](docs/pilot.md).
 
 ![A job board and a careers page describe one Fernwick Transit opening. A later update confirms Finland and a scanner test illustrates the required experience.](docs/demo.png)
 

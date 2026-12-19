@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { inquiry } from "./inquiry.ts";
 export async function local(port: string, home: string, mockWriter = false) {
   const args = ["--import", "./tests/fixtures/feeds.mjs"];
   if (mockWriter) args.push("--import", "./tests/fixtures/writer.mjs");
@@ -31,6 +32,76 @@ export async function local(port: string, home: string, mockWriter = false) {
     await rm(home + ".lock", { force: true, recursive: true });
   };
 }
+test("offline first inquiry by keyboard at narrow and wide widths", async ({
+  page,
+}, info) => {
+  const home = await mkdtemp(join(tmpdir(), "inquiry-"));
+  const url = "http://127.0.0.1:4692";
+  const stop = await local("4692", home);
+  try {
+    const external: string[] = [];
+    await page.route("**/*", (route) => {
+      if (
+        route
+          .request()
+          .url()
+          .startsWith(url + "/")
+      )
+        return route.continue();
+      external.push(route.request().url());
+      return route.abort();
+    });
+    const code = (
+      await readFile(join(home, "private-session.txt"), "utf8")
+    ).trim();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1280, height: 690 });
+    await page.goto(url);
+    await expect(
+      page.getByRole("button", { name: "Add your first company" }),
+    ).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: info.outputPath("first-steps.png"),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 320, height: 800 });
+    await inquiry(page, code, false);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.reload();
+    await inquiry(page, code, true);
+    await page.evaluate(() => document.fonts.ready);
+    const writing = page.locator(".writing");
+    await writing.evaluate((el) => el.scrollIntoView());
+    const bounds = (await writing.boundingBox())!;
+    await page.screenshot({
+      path: info.outputPath("inquiry.png"),
+      clip: { x: bounds.x - 15, y: 0, width: bounds.width + 30, height: 575 },
+    });
+    // Lose connectivity before sending a local save request. Keep the unsaved change.
+    const body = page.getByLabel("Unsent message");
+    const edited = (await body.inputValue()) + " Thank you.";
+    await body.fill(edited);
+    await page.getByLabel("Reason for this version").fill("Polite closing");
+    await page.getByLabel("I verified every claim").check();
+    const save = page.getByRole("button", { name: "Save unsent version" });
+    await page.route(url + "/api/workspace", (route) => route.abort(), {
+      times: 1,
+    });
+    await save.press("Enter");
+    await expect(page.getByRole("alert")).toContainText("Connection lost");
+    await expect(body).toHaveValue(edited);
+    await save.press("Enter");
+    await expect(
+      page.getByText(/Version 2 · Changes needed · Unsent/),
+    ).toBeVisible();
+    await expect(body).toHaveValue(edited);
+    expect(external).toEqual([]);
+  } finally {
+    await stop();
+  }
+});
+
 for (const width of [1360, 390])
   test("local employer journey " + width, async ({ page }, info) => {
     const home = await mkdtemp(join(tmpdir(), "watch-e2e-"));
@@ -141,7 +212,9 @@ for (const width of [1360, 390])
         path: info.outputPath("review.png"),
         fullPage: true,
       });
-      await page.getByText("Route & contact history").press("Enter");
+      await page
+        .getByText("Route & contact history", { exact: true })
+        .press("Enter");
       await page
         .getByLabel("Exact hiring instructions")
         .fill("Use the official form");
@@ -264,7 +337,7 @@ test("connected history requires the per-start private session and same origin",
     await page.getByLabel("Company name").fill("Ferry");
     await page.getByLabel("Public page").fill("https://ferry.example");
     await page.getByRole("button", { name: "Save company" }).click();
-    await page.getByText("Route & contact history").click();
+    await page.getByText("Route & contact history", { exact: true }).click();
     await page.getByLabel("Session code").fill(session);
     await page.getByRole("button", { name: "Unlock contact review" }).click();
     await expect(
@@ -310,7 +383,9 @@ for (const width of [1360, 390])
         await page.locator("select[name=" + name + "]").selectOption("Yes");
       await button("Save review").click();
       await expect(page.locator(".decision strong")).toHaveText("Invited");
-      await page.getByText("Route & contact history").press("Enter");
+      await page
+        .getByText("Route & contact history", { exact: true })
+        .press("Enter");
       await fill("Exact hiring instructions", "Introduce yourself");
       await page
         .getByLabel("What does the employer welcome?")
@@ -334,7 +409,7 @@ for (const width of [1360, 390])
         page.getByText("Manual draft", { exact: true }),
       ).toBeVisible();
       await page
-        .getByText("Writing & outcomes")
+        .getByText("Writing & outcomes", { exact: true })
         .press("Enter", { timeout: 3000 });
       await fill("Private code", "incorrect");
       await button("Open private records").click();
@@ -377,8 +452,8 @@ for (const width of [1360, 390])
       await page
         .getByRole("button", { name: /Invitation Invited Manual/ })
         .click();
-      await page.getByText("Route & contact history").click();
-      await page.getByText("Writing & outcomes").click();
+      await page.getByText("Route & contact history", { exact: true }).click();
+      await page.getByText("Writing & outcomes", { exact: true }).click();
       await fill(
         "Private code",
         await readFile(join(home, "private-session.txt"), "utf8"),
@@ -448,8 +523,10 @@ for (const width of [1360, 390])
       await draftTab
         .getByRole("button", { name: /Invitation Invited Manual/ })
         .click();
-      await draftTab.getByText("Route & contact history").click();
-      await draftTab.getByText("Writing & outcomes").click();
+      await draftTab
+        .getByText("Route & contact history", { exact: true })
+        .click();
+      await draftTab.getByText("Writing & outcomes", { exact: true }).click();
       await draftTab
         .getByLabel("Private code")
         .fill(await readFile(join(home, "private-session.txt"), "utf8"));
@@ -522,6 +599,7 @@ for (const width of [1360, 390])
     try {
       const calls: unknown[] = [],
         external: string[] = [];
+      let empty = true;
       let refreshed = false;
       let paused = false;
       await page.route("**/*", async (route) => {
@@ -550,23 +628,25 @@ for (const width of [1360, 390])
               ? {
                   checked,
                   partial: true,
-                  existing: [true, false, false],
+                  existing: empty ? [] : [true, false, false],
                   skips: {
                     duplicate: 1,
                     invalid: 0,
                     paused: 0,
                     unsupported: 0,
                   },
-                  rows: [1, 2, 3].map((i) => ({
-                    kind: "Vacancy",
-                    provider: "Jobicy",
-                    company: "Cedar Kite",
-                    jobicyId: i,
-                    title: "Designer " + i,
-                    published: checked,
-                    checked,
-                    url: "https://jobicy.com/jobs/" + i + "-design",
-                  })),
+                  rows: empty
+                    ? []
+                    : [1, 2, 3].map((i) => ({
+                        kind: "Vacancy",
+                        provider: "Jobicy",
+                        company: "Cedar Kite",
+                        jobicyId: i,
+                        title: "Designer " + i,
+                        published: checked,
+                        checked,
+                        url: "https://jobicy.com/jobs/" + i + "-design",
+                      })),
                 }
               : undefined,
           },
@@ -587,10 +667,24 @@ for (const width of [1360, 390])
       );
       expect(calls).toEqual([]);
       await button("Search Jobicy").press("Enter");
+      await expect(page.getByText(/No listings to import/)).toBeVisible();
+      await button("Add a company manually").press("Enter");
+      await expect(
+        page.getByRole("heading", { name: "Add a company" }),
+      ).toBeFocused();
+      await button("Back to employers").click();
+      empty = false;
+      refreshed = false;
+      await button("Find jobs").press("Enter");
+      await expect(button("Search Jobicy")).toBeEnabled();
+      await page.getByLabel("Keywords").fill("design, Figma");
+      await page.getByLabel("Region").fill("apac");
+      await button("Search Jobicy").press("Enter");
       await expect(page.getByText(/Partial coverage/)).toBeVisible();
       await expect(page.getByText(/Jobicy rate limit/)).toBeVisible();
       await expect.poll(() => refreshed).toBe(true);
       expect(calls).toEqual([
+        { geo: "apac", industry: "", tag: "design, Figma" },
         { geo: "apac", industry: "", tag: "design, Figma" },
       ]);
       await expect(page.getByRole("checkbox").first()).toBeDisabled();
@@ -615,7 +709,7 @@ for (const width of [1360, 390])
       await expect(page.getByText(/Jobicy is paused/)).toBeVisible();
       await button("Add company").click();
       await expect(page.getByLabel("Company name")).toBeVisible();
-      expect(calls).toHaveLength(1);
+      expect(calls).toHaveLength(2);
       expect(external).toEqual([]);
     } finally {
       await stop();
@@ -951,7 +1045,9 @@ for (const width of [1360, 390])
         await button("Save company").click();
         const employer = page.getByRole("button", { name: /Company Manual/ });
         await employer.click();
-        await page.getByText("Route & contact history").click();
+        await page
+          .getByText("Route & contact history", { exact: true })
+          .click();
         await page.getByText("Record a contact restriction").click();
         await field("History event").selectOption("Opt-out");
         await field("Event evidence reference").fill("Employer request");
@@ -978,7 +1074,9 @@ for (const width of [1360, 390])
         await expect(page.getByText(/next intake/)).toHaveCount(0);
         await button("Back to employers").click();
         await employer.click();
-        await page.getByText("Route & contact history").click();
+        await page
+          .getByText("Route & contact history", { exact: true })
+          .click();
         await expect(page.getByText(/Possible contact match/)).toContainText(
           "Opt-out",
         );

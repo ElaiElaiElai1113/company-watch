@@ -34,3 +34,5 @@ jobs:
       - run: node --test tests/release.test.ts
       - run: npx playwright install chromium
       - run: npx playwright test --grep "guided practice|local employer journey"
+      - run: node desktop/package.mjs
+      - run: npm run smoke:windows

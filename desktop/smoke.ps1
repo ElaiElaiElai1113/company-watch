@@ -31,6 +31,10 @@ function Wait-ForWindow([scriptblock]$ready) {
 }
 try {
     if ($env:PILOT_ACTION -in 'serve', 'close') {
+        $controls['guide'].PerformClick()
+        $guide = $window.OwnedForms[0]
+        if ($guide.Name -ne 'guide' -or !$guide.Controls[0].ReadOnly -or $guide.Controls[0].Text -notmatch 'Ready for human review') { throw 'Missing guide' }
+        $guide.Close()
         $controls['start'].PerformClick()
         Wait-ForWindow { $controls['stop'].Enabled -or $controls['start'].Enabled }
         if ($controls['status'].Text -notmatch '(http://127\.0\.0\.1:\d+)') {
@@ -39,7 +43,14 @@ try {
         $url = $Matches[1]
         if (!$controls['copy'].Enabled -or $controls['backup'].Enabled) { throw 'Control state' }
         $image = [Drawing.Bitmap]::new($window.Width, $window.Height)
-        $window.DrawToBitmap($image, [Drawing.Rectangle]::new(0, 0, $window.Width, $window.Height))
+        # Keep temporary OS account paths out of screenshot artifacts.
+        $original = $controls['folder'].Text
+        try {
+            $controls['folder'].Text = 'C:\Example\Practice workspace'
+            $window.DrawToBitmap($image, [Drawing.Rectangle]::new(0, 0, $window.Width, $window.Height))
+        } finally {
+            $controls['folder'].Text = $original
+        }
         $image.Save($env:PILOT_IMAGE, [Drawing.Imaging.ImageFormat]::Png)
         $image.Dispose()
         [IO.File]::WriteAllText((Join-Path $env:PILOT_DIR 'ready'), $url)

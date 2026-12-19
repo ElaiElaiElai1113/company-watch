@@ -229,7 +229,7 @@ function Starter({
         <p>
           {known
             ? "Your profile is saved. Add a company or use Find jobs to preview a public search."
-            : "Try a fictional case or set your own search preferences. Skip setup any time and save a company directly."}
+            : "Try a fictional case, set search preferences or add a company directly. No résumé or AI needed. Saved records live in your workspace folder on this computer."}
         </p>
         <div className="actions">
           <button
@@ -254,9 +254,9 @@ function Starter({
       </div>
       <ol>
         {[
-          "Find the official careers page",
-          "Check the role or invitation",
-          "Record what to verify next",
+          "Save an official job or invitation",
+          "Check the evidence and contact history",
+          "Write and save an unsent message",
         ].map((x) => (
           <li key={x}>{x}</li>
         ))}
@@ -297,6 +297,11 @@ export function Workspace({
   }
   const source = useRef<unknown>(null);
   const area = useRef<HTMLHeadingElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  const employerSearch = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (error) feedback.current?.focus();
+  }, [error]);
   async function run(job: () => Promise<void>) {
     wait(true);
     fail("");
@@ -373,9 +378,11 @@ export function Workspace({
         navigate("");
         say(
           result.added
-            ? result.added + " added for research."
+            ? result.added +
+                " added for research. Open a result to check the evidence."
             : "Already saved. Check dismissed items too.",
         );
+        requestAnimationFrame(() => employerSearch.current?.focus());
       } else {
         const updated = result.items.find((x) => x.id === (data as Lead).id)!;
         if (updated.dismissed !== archived) {
@@ -502,7 +509,7 @@ export function Workspace({
           {busy ? "Working…" : notice || "Research only · Nothing is sent."}
         </div>
         {error && (
-          <div role="alert" className="warn">
+          <div role="alert" className="warn" ref={feedback} tabIndex={-1}>
             {error}
             {!loaded && <button onClick={reload}>Retry</button>}
           </div>
@@ -531,9 +538,10 @@ export function Workspace({
               </h2>
               <p>
                 This window uses the workspace selected at startup. Check the
-                feed inbox for earlier research. To open a different home, stop
-                the server and restart it with WATCH_HOME set to that folder. No
-                records are merged.
+                feed inbox for earlier research. To switch folders, save, stop
+                the workspace in the desktop window and use Choose folder before
+                starting again. From source, restart with WATCH_HOME set to that
+                folder. No records are merged.
               </p>
               <button className="primary" onClick={() => navigate("feeds")}>
                 Open feed inbox
@@ -577,12 +585,16 @@ export function Workspace({
               </label>
               <label>
                 What did you find?
-                <select name="kind">
+                <select name="kind" aria-describedby="kind-help">
                   {["Company", "Vacancy", "Invitation", "News"].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </select>
               </label>
+              <small id="kind-help">
+                Choose Invitation only when the employer explicitly welcomes
+                introductions. Company pages and news alone are for research.
+              </small>
               <label>
                 Title (optional)
                 <input name="title" maxLength={220} />
@@ -667,6 +679,17 @@ export function Workspace({
                       .join(" · ")}{" "}
                     · already saved {report.existing.filter(Boolean).length}
                   </p>
+                  {!report.rows.length && (
+                    <div className="query">
+                      <p aria-live="polite">
+                        No listings to import. Check the filters or save an
+                        official page for research.
+                      </p>
+                      <button disabled={busy} onClick={() => navigate("add")}>
+                        Add a company manually
+                      </button>
+                    </div>
+                  )}
                   {report.rows.map((e, i) => (
                     <div key={i}>
                       <label className="choice">
@@ -752,6 +775,7 @@ export function Workspace({
                       <Search />
                       <input
                         type="search"
+                        ref={employerSearch}
                         placeholder="Search employers"
                         aria-label="Search employers"
                         value={search}
@@ -761,9 +785,23 @@ export function Workspace({
                   </div>
                   <div className="items">
                     {!filtered.length && (
-                      <p className="empty">
-                        No employers here. Try another filter.
-                      </p>
+                      <div className="empty">
+                        <p aria-live="polite">
+                          {search
+                            ? "No matching employers."
+                            : "No employers here. Try another filter."}
+                        </p>
+                        {search && (
+                          <button
+                            onClick={() => {
+                              find("");
+                              employerSearch.current?.focus();
+                            }}
+                          >
+                            Clear search
+                          </button>
+                        )}
+                      </div>
                     )}
                     {[...groups].map(([name, entries]) => (
                       <div key={name}>
@@ -781,6 +819,7 @@ export function Workspace({
                               navigate("detail");
                             }}
                           >
+                            <span className="sr-only">{e.company} · </span>
                             <strong>{e.title || e.kind}</strong>
                             {e.decision?.status !== "Research" && (
                               <small>
@@ -809,7 +848,7 @@ export function Workspace({
                     <h2 tabIndex={-1} ref={area}>
                       {current.company}
                     </h2>
-                    <h3>{current.title}</h3>
+                    {current.title && <h3>{current.title}</h3>}
                     <a href={current.url} target="_blank" rel="noreferrer">
                       {current.provider === "Jobicy"
                         ? "Jobicy"

@@ -15,6 +15,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { promisify } from "node:util";
 import { chromium } from "@playwright/test";
+import { inquiry } from "../tests/inquiry.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "cw-test-"));
 const app = join(dir, "App");
@@ -59,7 +60,10 @@ async function serve(first, stage) {
       ]);
     const url = readFileSync(ready, "utf8");
     assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/);
-    const page = await browser.newPage();
+    const page = await browser.newPage({
+      viewport: { width: first ? 320 : 1280, height: 850 },
+      reducedMotion: "reduce",
+    });
     page.setDefaultTimeout(6000);
     const external = [];
     await page.route("**/*", (route) => {
@@ -73,17 +77,21 @@ async function serve(first, stage) {
       external.push(route.request().url());
       return route.abort();
     });
-    await page.goto(url);
+    if (first || stage === "newer") {
+      await page.goto(url);
+      await inquiry(
+        page,
+        readFileSync(join(home, "private-session.txt"), "utf8").trim(),
+        !first,
+      );
+      console.log(
+        first
+          ? "First manual inquiry saved with keyboard at 320px."
+          : "Reopened reviewed unsent manual inquiry after restart.",
+      );
+      await page.reload();
+    } else await page.goto(url);
     if (first) {
-      await page
-        .getByRole("button", { name: "Add your first company" })
-        .waitFor();
-      await page
-        .getByRole("button", { name: "Add company", exact: true })
-        .press("Enter");
-      await page.getByLabel("Company name").fill("Fictional Transit");
-      await page.getByLabel("Public page").fill("https://transit.example");
-      await page.getByRole("button", { name: "Save company" }).click();
       assert.match(await run("backup", home), /Workspace busy/);
       assert.match(await run("--desktop", home), /Workspace busy/);
     }
@@ -106,7 +114,7 @@ async function serve(first, stage) {
       const query = {
         id: lead.id,
         leadVersion: lead.version,
-        version: 0,
+        version: 1,
         operation: "load",
       };
       if (stage === "newer")

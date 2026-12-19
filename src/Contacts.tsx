@@ -153,8 +153,9 @@ export function Contacts({
                 />
               </label>
               <small>
-                Open private-session.txt in your workspace folder. Use the
-                current code each time the server restarts.
+                Choose Copy session code in the desktop window or open
+                private-session.txt in your workspace folder. The code changes
+                at each start.
               </small>
               <button disabled={blocked}>Unlock contact review</button>
             </form>
@@ -185,7 +186,8 @@ export function Contacts({
                         {value.screening === "Exploratory"
                           ? "Exploratory only. "
                           : ""}
-                        No sending. {r?.writing}. Mailbox availability unknown.
+                        Open Writing &amp; outcomes to write or reopen an unsent
+                        message. {r?.writing}. Mailbox availability unknown.
                       </p>
                     )}
                     {value.checker && value.review && (

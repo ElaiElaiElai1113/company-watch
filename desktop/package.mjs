@@ -141,7 +141,11 @@ try {
       found.forEach((file) => include(file));
     }
   }
-  build(join(root, "CompanyWatch.exe"), "Launcher");
+  build(
+    join(root, "CompanyWatch.exe"),
+    "Launcher",
+    "/resource:docs\\first-inquiry.md,guide.txt",
+  );
   const files = globSync("**/*", { cwd: root })
     .filter((name) => lstatSync(join(root, name)).isFile())
     .sort()
