@@ -65,7 +65,7 @@ const review = {
   checked,
   actor: "Editor",
 };
-async function fixture() {
+async function fixture(extra = {}, options = ctx) {
   const db = await openStore([], []);
   await db.leads.add([
     manual({ company: "Maple", kind: "Invitation", url: source }, []),
@@ -79,18 +79,19 @@ async function fixture() {
     location: "Yes",
     open: "Yes",
     requirements: "Yes",
+    ...extra,
   };
-  await db.leads.review({ id, version: 1, facts }, policy, []);
+  await db.leads.review({ id, version: 1, facts }, options.policy, []);
   const key = { id, leadVersion: 2, version: 1 };
   const save = (version: number, writing: Route["writing"]) =>
     db.contacts.action(
       "route",
       { ...key, version, route: { ...route, writing } },
-      ctx,
+      options,
     );
   await save(0, route.writing);
   const run = (op: string, data = {}) =>
-    db.writing(op, { ...key, ...data }, ctx);
+    db.writing(op, { ...key, ...data }, options);
   return { db, save, run, key, facts };
 }
 test("private manual revisions enforce evidence and writing rules and only release a minimal opt-in packet", async () => {
@@ -274,5 +275,34 @@ test("a linked response cancels a check-in even if recorded as a standalone rest
     assert.equal((await run("load")).canCheck, false);
   } finally {
     await db.close();
+  }
+});
+
+test("exploratory packets ask about unresolved ranges and exchange rates without exposing the policy", async () => {
+  for (const extra of [
+    { currency: "USD", high: "24" },
+    { currency: "EUR" },
+    {
+      currency: "EUR",
+      fx: "1",
+      fxDate: "2000-01-01",
+      fxUrl: "https://bank.example/rates",
+    },
+  ]) {
+    const options = { ...ctx, policy: { ...policy, minimum: "19.87" } };
+    const { db, run } = await fixture(
+      { low: "15", payProof: "Official hourly amount", ...extra },
+      options,
+    );
+    try {
+      await run("save", { revision: 0, draft });
+      const packet = (await run("packet", { revision: 1, share: true }))
+        .packet!;
+      assert.equal(packet.status, "Exploratory");
+      assert.deepEqual(packet.missing, ["Confirm pay", "Human review"]);
+      assert.ok(!JSON.stringify(packet).includes("19.87"));
+    } finally {
+      await db.close();
+    }
   }
 });

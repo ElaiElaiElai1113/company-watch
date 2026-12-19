@@ -83,7 +83,7 @@ function scaled(v: string) {
   const [i, f = ""] = v.split(".");
   return BigInt(i) * scale + BigInt(f.padEnd(8, "0"));
 }
-function pay(v: Evidence, p: Policy, day: string) {
+export function pay(v: Evidence, p: Policy, day: string) {
   if (!v.low || !v.currency || !v.payProof)
     return { missing: "Verify guaranteed base and currency" };
   if (v.period !== "hour" && !v.hours)

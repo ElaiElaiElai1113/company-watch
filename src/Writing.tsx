@@ -26,12 +26,14 @@ export function Writing({
   lead,
   value,
   onChange,
+  onPending,
   disabled,
   session,
   today,
 }: {
   lead: Lead;
   value: ContactDecision;
+  onPending: (pending: boolean) => void;
   onChange: (d: ContactDecision) => void;
   disabled: boolean;
   session: string;
@@ -41,7 +43,7 @@ export function Writing({
     [pending, wait] = useState(false),
     [error, fail] = useState(""),
     [type, select] = useState("Reply"),
-    [dirty, edit] = useState(false),
+    [edits, edit] = useState<FormData>(),
     [intervalMode, mode] = useState("never");
   const code = useRef(session);
   const status = useRef<HTMLDivElement>(null);
@@ -50,6 +52,9 @@ export function Writing({
   const r = value.review!.route;
   const email = r.channel === "Email";
   const ready = value.status === "Manual draft";
+  const dirty = !!edits;
+  // A sibling history check replaces the decision. Only show thread results from this snapshot.
+  const fresh = data?.decision === value;
   const current = data?.current && ready;
   const outbound = type === "Sent" || type === "Submitted";
   const facts = lead.reviews![0].facts;
@@ -59,6 +64,7 @@ export function Writing({
     form?: HTMLFormElement,
   ) {
     wait(true);
+    onPending(true);
     fail("");
     try {
       const next = await request<Desk>(
@@ -78,7 +84,7 @@ export function Writing({
       onChange(next.decision);
       if (next.error) fail(next.error);
       else {
-        if (operation === "save") edit(false);
+        if (operation === "save") edit(undefined);
         if (operation === "event") {
           form?.reset();
           select("Reply");
@@ -112,6 +118,7 @@ export function Writing({
         );
     } finally {
       wait(false);
+      onPending(false);
       requestAnimationFrame(() => status.current?.focus());
     }
   }
@@ -189,7 +196,9 @@ export function Writing({
                     : "Review the original evidence before acting."}
                 </p>
               )}
-              {data.suggestion && <p className="decision">{data.suggestion}</p>}
+              {fresh && data.suggestion && (
+                <p className="decision">{data.suggestion}</p>
+              )}
             </>
           )
         )}
@@ -229,6 +238,31 @@ export function Writing({
               )}
               {r.instructions}
             </p>
+            {!ready && edits && (
+              <div className="decision">
+                <b>Unsaved edits · Read only</b>
+                <p>
+                  Preparation is on hold. Keep these edits privately before
+                  leaving this record. Nothing was saved or sent.
+                </p>
+                <label>
+                  Unsent message
+                  <textarea
+                    spellCheck={false}
+                    readOnly
+                    value={String(edits.get("body"))}
+                  />
+                </label>
+                {["claim", "proof", "check", "questions", "reason"].map(
+                  (name) =>
+                    edits.get(name) ? (
+                      <p key={name}>
+                        {name} · {String(edits.get(name))}
+                      </p>
+                    ) : null,
+                )}
+              </div>
+            )}
             {ready && (
               <>
                 <small>
@@ -245,7 +279,7 @@ export function Writing({
                   key={revision}
                   autoComplete="off"
                   onSubmit={save}
-                  onChange={() => edit(true)}
+                  onChange={(e) => edit(new FormData(e.currentTarget))}
                 >
                   {latest && <b>New version · Review changes before saving</b>}
                   <label>
@@ -254,32 +288,58 @@ export function Writing({
                       name="body"
                       required
                       maxLength={12000}
-                      defaultValue={current ? latest?.body : ""}
+                      defaultValue={
+                        edits
+                          ? String(edits.get("body"))
+                          : current
+                            ? latest?.body
+                            : ""
+                      }
                       spellCheck={false}
                     />
                   </label>
                   {field(
                     "Exact claim from the message",
                     "claim",
-                    current ? latest?.claim : "",
+                    edits
+                      ? String(edits.get("claim"))
+                      : current
+                        ? latest?.claim
+                        : "",
                   )}
                   {field(
                     "Proof reference · private",
                     "proof",
-                    current ? latest?.proof : "",
+                    edits
+                      ? String(edits.get("proof"))
+                      : current
+                        ? latest?.proof
+                        : "",
                   )}
                   {field(
                     "How I verified it",
                     "check",
-                    current ? latest?.check : "",
+                    edits
+                      ? String(edits.get("check"))
+                      : current
+                        ? latest?.check
+                        : "",
                   )}
                   {field(
                     "Open questions (optional)",
                     "questions",
-                    current ? latest?.questions : "",
+                    edits
+                      ? String(edits.get("questions"))
+                      : current
+                        ? latest?.questions
+                        : "",
                     false,
                   )}
-                  {field("Reason for this version", "reason")}
+                  {field(
+                    "Reason for this version",
+                    "reason",
+                    edits ? String(edits.get("reason")) : "",
+                  )}
                   {confirm(
                     "I verified every claim against my own work and can share the wording. No demo, client or restricted material. I wrote this manually.",
                     "verified",
@@ -377,7 +437,7 @@ export function Writing({
                 </p>
               ))}
             </details>
-            {data.canCheck && (
+            {fresh && data.canCheck && (
               <details>
                 <summary>Review the original conversation</summary>
                 <form

@@ -334,7 +334,9 @@ for (const width of [1360, 390])
         await page.evaluate(() => document.body.scrollWidth),
       ).toBeLessThanOrEqual(width);
       await page.reload();
-      await page.getByRole("button", { name: /Invitation Invited Manual/ }).click();
+      await page
+        .getByRole("button", { name: /Invitation Invited Manual/ })
+        .click();
       await page.getByText("Route & contact history").click();
       await page.getByText("Writing & outcomes").click();
       await fill(
@@ -353,16 +355,71 @@ for (const width of [1360, 390])
         await readFile(await (await download).path(), "utf8"),
       );
       expect(packet.excerpt).toBe(claim);
+      const draftTab = await page.context().newPage();
+      await draftTab.goto(url);
+      await draftTab
+        .getByRole("button", { name: /Invitation Invited Manual/ })
+        .click();
+      await draftTab.getByText("Route & contact history").click();
+      await draftTab.getByText("Writing & outcomes").click();
+      await draftTab
+        .getByLabel("Private code")
+        .fill(await readFile(join(home, "private-session.txt"), "utf8"));
+      await draftTab
+        .getByRole("button", { name: "Open private records" })
+        .click();
+      await draftTab
+        .getByLabel("Unsent message")
+        .fill(claim + " Unsaved change.");
+      await draftTab.getByLabel("Reason for this version").fill("Editing");
+      await draftTab.getByLabel("I verified every claim").check();
       await page.getByText("Record an interaction").click();
-      await page.getByLabel("Interaction type").selectOption("Opt-out");
+      await page.getByLabel("Interaction type").selectOption("Sent");
       await fill("Receipt reference", "Notice");
       await fill("Thread reference", "Letter");
       await fill("Recorded by", "Reviewer");
       await fill("Occurred at", "2025-05-01T12:00:00Z");
+      await fill("Original text reference", "Archive");
+      await page.locator(".writing select").last().selectOption("");
       await page.getByLabel("I directly verified").check();
       await button("Record locally").click();
-      await expect(page.getByText("Blocked", { exact: true })).toBeVisible();
-      await expect(page.getByLabel("Unsent message")).toHaveCount(0);
+      const check = page.getByText("Review the original conversation", {
+        exact: true,
+      });
+      const suggestion = page.getByText(/Consider one check-in/);
+      await expect(check).toBeVisible();
+      if (width > 800) {
+        await check.click();
+        await fill("Exact original thread", "Letter");
+        await page.locator(".writing input[name=reference]").fill("Archive");
+        await page.locator(".writing input[name=actor]").first().fill("Editor");
+        await page.getByLabel("I checked this thread").check();
+        await button("Evaluate once").click();
+        await expect(suggestion).toBeVisible();
+      }
+      await page.getByText("Record a contact restriction").click();
+      const status = width > 800 ? "Opt-out" : "Reply";
+      await page.getByLabel("History event").selectOption(status);
+      await fill("Event evidence reference", "Refusal");
+      await page.getByLabel("Keep this restriction").check();
+      await button("Save restriction").click();
+      await expect(page.getByText(/Possible contact match/)).toContainText(
+        status,
+      );
+      await expect.soft(suggestion).toHaveCount(0);
+      await expect.soft(check).toHaveCount(0);
+      await draftTab
+        .getByRole("button", { name: "Save unsent version" })
+        .click();
+      await expect(draftTab.getByText(/Preparation stopped/)).toBeVisible();
+      const recovered = draftTab.getByLabel("Unsent message");
+      await expect(recovered).toHaveValue(claim + " Unsaved change.");
+      await expect(recovered).toHaveJSProperty("readOnly", true);
+      await expect(
+        draftTab.getByRole("button", { name: "Save unsent version" }),
+      ).toHaveCount(0);
+      await expect(draftTab.getByText("Optional Codex packet")).toHaveCount(0);
+      await draftTab.close();
       expect(external).toEqual([]);
     } finally {
       await stop();

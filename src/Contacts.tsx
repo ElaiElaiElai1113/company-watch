@@ -15,7 +15,8 @@ export function Contacts({
 }) {
   const [value, set] = useState<ContactDecision>(),
     [error, fail] = useState(""),
-    [pending, wait] = useState(false);
+    [pending, wait] = useState(false),
+    [writing, setWriting] = useState(false);
   const [channel, choose] = useState("Email"),
     [edited, change] = useState(false);
   const secret = useRef("");
@@ -23,7 +24,7 @@ export function Contacts({
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(
     new Date(),
   );
-  const blocked = busy || pending;
+  const blocked = busy || pending || writing;
   const r = value?.review?.route;
   async function run(operation: string, form?: HTMLFormElement) {
     wait(true);
@@ -217,6 +218,7 @@ export function Contacts({
                 lead={lead}
                 value={value}
                 onChange={set}
+                onPending={setWriting}
                 disabled={blocked || edited}
                 session={secret.current}
                 today={today}

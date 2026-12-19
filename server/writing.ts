@@ -9,7 +9,7 @@ import {
   type Stop,
 } from "./contacts.ts";
 import type { Lead } from "./leads.ts";
-import { dateAt, hash } from "./screen.ts";
+import { dateAt, hash, pay } from "./screen.ts";
 import { packetSchema, type Packet } from "./opportunity.ts";
 
 const note = z
@@ -224,12 +224,7 @@ export async function openWriting(db: PGlite) {
             excerpt: draft.claim,
             missing: [
               ...(facts.location === "Unknown" ? ["Confirm location"] : []),
-              ...(!facts.low ||
-              !facts.currency ||
-              !facts.payProof ||
-              (facts.period !== "hour" && !facts.hours)
-                ? ["Confirm pay"]
-                : []),
+              ...(pay(facts, ctx.policy, today).missing ? ["Confirm pay"] : []),
               "Human review",
             ],
             checked: today,
