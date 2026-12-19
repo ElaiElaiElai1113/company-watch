@@ -1,3 +1,4 @@
+import { Writing } from "./Writing.tsx";
 import { useState, useRef } from "react";
 import type { Lead } from "../server/leads.ts";
 import type { ContactDecision } from "../server/contacts.ts";
@@ -210,6 +211,17 @@ export function Contacts({
             <button disabled={blocked || edited} onClick={() => run("check")}>
               Recheck records
             </button>
+            {r && details && (
+              <Writing
+                key={value.version}
+                lead={lead}
+                value={value}
+                onChange={set}
+                disabled={blocked || edited}
+                session={secret.current}
+                today={today}
+              />
+            )}
             <details>
               <summary>Record a contact restriction</summary>
               <form

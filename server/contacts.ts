@@ -143,7 +143,7 @@ function keys(r: Identity) {
     );
   return values;
 }
-function identity(company: string, r: Route): Identity {
+export function identity(company: string, r: Route): Identity {
   return {
     company,
     aliases: r.aliases,
@@ -348,6 +348,7 @@ export async function contactDecision(
   op: string,
   input: unknown,
   ctx: Context,
+  inspect?: (lead: Lead, hits: Stop[], records: Stop[]) => void,
 ): Promise<ContactDecision> {
   const { dir, policy, blocks, settings } = ctx;
   const { id, leadVersion, version } = query.parse(input);
@@ -423,6 +424,7 @@ export async function contactDecision(
       reasons.push("Restore a valid contact-history.json and recheck.");
     }
   }
+  let manualOnly = true;
   const r = review?.route;
   if (!r || !review) reasons.push("Record a dated route and history review.");
   else {
@@ -446,6 +448,12 @@ export async function contactDecision(
         [id, evidence],
       )
     ).rows.map((row) => row.purpose);
+    manualOnly = !!(
+      await tx.query(
+        "SELECT 1 FROM contact_reviews WHERE lead=$1 AND review->>'evidence'=$2 AND review->'route'->>'writing' IN ('Unaided','Manual') LIMIT 1",
+        [id, evidence],
+      )
+    ).rows.length;
     if (prior.includes("Not invited"))
       reasons.push(
         "Contact was not invited. Revisit the hiring evidence if instructions changed.",
@@ -486,6 +494,7 @@ export async function contactDecision(
       ? new URL(r.destination).hostname
       : undefined,
   );
+  inspect?.(lead, hits, records);
   if (!normalized(lead.company)) reasons.push("Check the company name.");
   const blocked = hits.some((h) =>
     ["Opt-out", "Bounced", "Excluded"].includes(h.status),
@@ -511,7 +520,9 @@ export async function contactDecision(
     connected,
     screening,
     assistance:
-      status === "Manual draft" && r?.writing === "Assistance permitted",
+      !manualOnly &&
+      status === "Manual draft" &&
+      r?.writing === "Assistance permitted",
     version: review?.version ?? 0,
     leadVersion,
   };

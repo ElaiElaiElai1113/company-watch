@@ -36,6 +36,8 @@ Add an optional `paused` array of lowercase provider names or domains to config.
 
 On a vacancy or invitation, expand **Review evidence**. Record the original URL and short evidence for the role, date, location, requirements and pay. Only enter a base amount after verifying that it is guaranteed. For non-hourly rates enter confirmed paid hours per week. Foreign rates require today's dated source and units of the source currency per unit of the workspace currency. Only qualified jobs with evidence for a fit score enter the ranked list. Scores use the weighted values printed on each decision. Same-employer groups stay together. An invitation never qualifies as a job. Exploratory means eligibility or pay is on hold. No decision grants contact permission.
 
+Use [local contact review and writing](docs/contact-review.md) to verify the destination, save unsent versions and record confirmed outcomes. This workflow never sends or schedules messages.
+
 Add an optional `screening` object to the private home’s `config.json` and restart. The following is a fictional standalone example.
 
 ```json

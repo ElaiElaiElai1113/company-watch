@@ -241,3 +241,130 @@ test("connected history requires the per-start private session and same origin",
     await stop();
   }
 });
+
+for (const width of [1360, 390])
+  test("private writing journey " + width, async ({ page }, info) => {
+    const home = await mkdtemp(join(tmpdir(), "writing-"));
+    const url = "http://127.0.0.1:4689";
+    const stop = await local("4689", home);
+    try {
+      const external: string[] = [];
+      page.on("request", (req) => {
+        if (!req.url().startsWith(url + "/")) external.push(req.url());
+      });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(url);
+      const button = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      const fill = (name: string, v: string) => page.getByLabel(name).fill(v);
+      await button("Add company").press("Enter");
+      await fill("Company name", "Maple");
+      await fill("Public page", "https://maple.example/jobs");
+      await page.getByLabel("What did you find?").selectOption("Invitation");
+      await button("Save company").click();
+      await page.getByRole("button", { name: /Invitation Manual/ }).click();
+      await page.getByText("Review evidence", { exact: true }).click();
+      await fill("Official HTTPS source", "https://maple.example/jobs");
+      await fill("Supporting evidence", "Design interns welcome");
+      for (const name of ["guard", "location", "open", "requirements"])
+        await page.locator("select[name=" + name + "]").selectOption("Yes");
+      await button("Save review").click();
+      await expect(page.locator(".decision strong")).toHaveText("Invited");
+      await page.getByText("Route & contact history").press("Enter");
+      await fill("Exact hiring instructions", "Introduce yourself");
+      await page
+        .getByLabel("What does the employer welcome?")
+        .selectOption("Introductions");
+      await page
+        .getByLabel("Writing restrictions")
+        .selectOption("Assistance permitted");
+      await fill("Recruiting email", "jobs@maple.example");
+      await fill("Published address", "jobs@maple.example");
+      await fill("Exact subject", "Intern");
+      await fill("Second official source", "https://maple.example/team");
+      await page.getByLabel("I confirmed the same").check();
+      await page
+        .getByLabel("Have you contacted")
+        .selectOption("No previous contact");
+      await fill("Checked by", "Editor");
+      await fill("Records checked", "All receipts");
+      await page.getByLabel("I checked all channels").check();
+      await button("Save contact check").click();
+      await expect(
+        page.getByText("Manual draft", { exact: true }),
+      ).toBeVisible();
+      await page
+        .getByText("Writing & outcomes")
+        .press("Enter", { timeout: 3000 });
+      await fill("Private code", "incorrect");
+      await button("Open private records").click();
+      await expect(page.getByText(/Check the private code/)).toBeVisible();
+      await fill(
+        "Private code",
+        await readFile(join(home, "private-session.txt"), "utf8"),
+      );
+      await button("Open private records").click();
+      const claim = "I checked the printed flyer.";
+      await fill(
+        "Unsent message",
+        "Hi Maple, " + claim + " Are you still taking interns?",
+      );
+      await fill("Exact claim", "Missing");
+      await fill("Proof reference", "Local print log");
+      await fill("How I verified", "Compared paper sizes");
+      await fill("Reason for this version", "First draft");
+      await page.getByLabel("I verified every claim").check();
+      await button("Save unsent version").press("Enter");
+      await expect(page.getByText(/Include that exact/)).toBeVisible();
+      await expect(page.getByLabel("Unsent message")).toHaveValue(
+        /printed flyer/,
+      );
+      await fill("Exact claim", claim);
+      await page
+        .getByLabel("Writing verdict")
+        .selectOption("Ready for human review");
+      await page.getByLabel("I read this aloud").check();
+      await button("Save unsent version").press("Enter");
+      await expect(page.getByText(/Version 1 · Ready/)).toBeVisible();
+      await page.locator(".writing").scrollIntoViewIfNeeded();
+      await page
+        .locator(".writing")
+        .screenshot({ path: info.outputPath("writing.png") });
+      expect(
+        await page.evaluate(() => document.body.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await page.reload();
+      await page.getByRole("button", { name: /Invitation Invited Manual/ }).click();
+      await page.getByText("Route & contact history").click();
+      await page.getByText("Writing & outcomes").click();
+      await fill(
+        "Private code",
+        await readFile(join(home, "private-session.txt"), "utf8"),
+      );
+      await button("Open private records").press("Enter");
+      await expect(page.getByLabel("Unsent message")).toHaveValue(
+        /printed flyer/,
+      );
+      await page.getByText("Optional Codex packet").click();
+      await page.getByLabel("I approve this claim").check();
+      const download = page.waitForEvent("download", { timeout: 5000 });
+      await button("Download local packet").click();
+      const packet = JSON.parse(
+        await readFile(await (await download).path(), "utf8"),
+      );
+      expect(packet.excerpt).toBe(claim);
+      await page.getByText("Record an interaction").click();
+      await page.getByLabel("Interaction type").selectOption("Opt-out");
+      await fill("Receipt reference", "Notice");
+      await fill("Thread reference", "Letter");
+      await fill("Recorded by", "Reviewer");
+      await fill("Occurred at", "2025-05-01T12:00:00Z");
+      await page.getByLabel("I directly verified").check();
+      await button("Record locally").click();
+      await expect(page.getByText("Blocked", { exact: true })).toBeVisible();
+      await expect(page.getByLabel("Unsent message")).toHaveCount(0);
+      expect(external).toEqual([]);
+    } finally {
+      await stop();
+    }
+  });

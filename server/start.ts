@@ -62,8 +62,8 @@ const settings = {
   connected: !!checker || config.data.contacts.connected,
 };
 await db.contacts.protect(settings);
-const privateSecret = settings.connected ? randomUUID() : undefined;
-if (privateSecret && !process.argv.includes("--check")) {
+const privateSecret = randomUUID();
+if (!process.argv.includes("--check")) {
   const tmp = join(dir, randomUUID() + ".local.tmp");
   await writeFile(tmp, privateSecret, { flag: "wx", mode: 0o600 });
   await rename(tmp, join(dir, "private-session.txt"));
@@ -166,17 +166,19 @@ if (process.argv.includes("--check")) {
               Buffer.concat(chunks),
             ),
           );
-          if (body?.op === "contacts") {
+          if (body?.op === "contacts" || body?.op === "writing") {
             if (req.headers.origin !== origin) return fail(403);
             if (
-              privateSecret &&
+              (settings.connected || body.op === "writing") &&
               req.headers["x-private-session"] !== privateSecret
             )
               return fail(401);
             if ((await readFile(join(dir, "config.json"), "utf8")) !== raw)
               return fail(409);
             const { operation, ...data } = body.data;
-            const result = await db.contacts.action(operation, data, {
+            const result = await (
+              body.op === "writing" ? db.writing : db.contacts.action
+            )(operation, data, {
               dir,
               policy,
               settings,

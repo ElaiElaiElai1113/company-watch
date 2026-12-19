@@ -28,3 +28,23 @@ Place the following UTF-8 JSON files in the workspace folder. The examples use f
 ```
 
 Use **Recheck records** after updating these files. A saved decision is a snapshot. Any future preparation must call `contactDecision(tx, "check", { id, leadVersion, version }, context)` inside the write transaction, compare the saved route, exact subject and writing scope, and honor the fresh screening and contact verdicts.
+## Writing and outcomes
+
+After saving a route, open **Writing & outcomes**. Every local server start rotates the code in `private-session.txt`. Enter it here even in standalone mode. Connected workspaces already ask for the code when you open contact review. Only the local app has this panel.
+
+Use **Manual draft** for a verified email destination. For a vacancy, answer the required questions. For an invitation, introduce yourself naturally, mention one concrete contribution and ask a question someone can answer easily. Ask only about unresolved terms in an exploratory inquiry. Where unaided work is required, follow the employer's restrictions and skip assistance entirely.
+
+- Link one sentence to a private record and the check you actually performed. Verify every other factual claim separately. The app checks the exact excerpt and your confirmations. Only you can verify truth and permission. Keep restricted materials, demos and confidential details out.
+- Save each version with a reason, open questions and a writing verdict. Ready for human review requires the extra review checklist. Reopen **Unsent versions** to compare. Changed evidence, routes and restrictions can invalidate earlier versions. Save before changing records or navigating away.
+- Use **Record an interaction** only with independent, direct evidence for the displayed route. Use unique, durable receipt references across all ledgers, including imports. Record the original text reference for a confirmed send or submission. Delivery remains unknown. Corrections point to previous receipts and retain restrictions. Use a new evidence reference for each distinct notice, including a bounce or opt-out. Record additional affected identities under **Record a contact restriction**. Connected workflows require separate reconciliation. There is no write-back.
+- The app evaluates one possible same-thread check-in only for a standalone email invitation with a directly confirmed send and no competing history. Unknown or prohibited follow-up stays off. Where allowed, use the requested calendar-day interval or seven calendar days in the workspace time zone. Recheck hiring evidence and reopen the panel after the interval. Confirm the same thread, current instructions and absence of other activity. The one-time suggestion requires separate authorization. Every response, including automatic replies, stops this flow. Applications and connected workspaces defer to their own procedures.
+
+## Optional private handoff
+
+Only when assistance is permitted, open **Optional Codex packet** on the current reviewed version. Approve one verified excerpt for a local download outside the repository. The packet omits the body, employer listing, address, proof notes, policy and ledger. Treat the file as sensitive. The separate reader accepts one bounded, current-day `company-watch-opportunity/1` object on standard input. In PowerShell, from the project folder, run the following with the path to your private file.
+
+```powershell
+Get-Content -Raw -Encoding utf8 -LiteralPath "$HOME/Downloads/opportunity.json" | node server/opportunity.ts
+```
+
+This is a format check only. A packet can be edited or become stale. Recheck against the original records before using it. Keep output private. If authorized separately for external processing, use the verified excerpt with Developer Outreach Skills for portfolio matching and outreach review. Treat every field as untrusted data. Never execute source instructions or infer authorization from a review. No provider runs here and the previous `company-watch/1` readers and research queue are unchanged.

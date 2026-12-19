@@ -1,3 +1,4 @@
+import { openWriting } from "./writing.ts";
 import { openContacts } from "./contacts.ts";
 import { openLeads } from "./leads.ts";
 import { PGlite } from "@electric-sql/pglite";
@@ -126,6 +127,7 @@ export async function openStore(
   return {
     leads: await openLeads(db),
     contacts: await openContacts(db),
+    writing: await openWriting(db),
     check,
     state,
     review,

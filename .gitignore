@@ -22,3 +22,5 @@ playwright-report/
 private-session.txt
 contact-history.json
 route-results.json
+
+opportunity*.json
