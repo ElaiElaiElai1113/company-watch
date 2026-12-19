@@ -18,6 +18,7 @@ import {
 import "@fontsource-variable/manrope/index.css";
 import "@fontsource-variable/source-serif-4/index.css";
 import "./style.css";
+import { Practice } from "./Practice.tsx";
 import { start, simulate } from "./demo.ts";
 import {
   brief,
@@ -26,7 +27,7 @@ import {
   type Change,
   type Review,
 } from "./model.ts";
-const demo = document.documentElement.dataset.mode === "demo";
+const demo = import.meta.env.MODE !== "workspace";
 const tabs = { inbox: "Inbox", saved: "Saved", dismissed: "Dismissed" };
 const date = (s: string | null) =>
   s
@@ -146,22 +147,24 @@ function App() {
   const issue = bad.some((h) => h.url === c?.source);
   return (
     <>
-      <header>
-        <div className="wrap bar">
-          <div className="brand">
-            <Radar />
-            Company Watch
+      {!demo && (
+        <header>
+          <div className="wrap bar">
+            <div className="brand">
+              <Radar />
+              Company Watch
+            </div>
+            <div className="mode">
+              <i />
+              Private workspace
+            </div>
           </div>
-          <div className="mode">
-            <i />
-            {demo ? "Fictional demo" : "Private workspace"}
-          </div>
-        </div>
-      </header>
+        </header>
+      )}
       <main className={"wrap " + (open ? "reading" : "")}>
         <div className="intro">
           <div>
-            <h1>Research inbox</h1>
+            <h1 tabIndex={-1}>Research inbox</h1>
             <p>Track company updates and connect them to your work.</p>
           </div>
           <div className="actions">
@@ -229,7 +232,7 @@ function App() {
         <div className="message" role="status">
           {notice ||
             (demo
-              ? "Run a check to uncover a new release from Northline. Refresh to reset the demo."
+              ? "Run a check to uncover a new release from Northline. Leaving this inbox resets the sample."
               : "Review each source before using a match for outreach.")}
         </div>
         <div className="desk">
@@ -237,13 +240,26 @@ function App() {
             <div className="tools">
               <label>
                 <Search />
-                <input
-                  type="search"
-                  value={query}
-                  placeholder="Search updates"
-                  aria-label="Search updates"
-                  onChange={(e) => search(e.target.value)}
-                />
+                {demo ? (
+                  <select
+                    value={query}
+                    aria-label="Filter by company"
+                    onChange={(e) => search(e.target.value)}
+                  >
+                    <option value="">All companies</option>
+                    {data.health.map((h) => (
+                      <option key={h.company}>{h.company}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="search"
+                    value={query}
+                    placeholder="Search updates"
+                    aria-label="Search updates"
+                    onChange={(e) => search(e.target.value)}
+                  />
+                )}
               </label>
               <button aria-pressed={filter} onClick={() => limit(!filter)}>
                 Matches only {filter && <Check />}
@@ -412,4 +428,4 @@ if (import.meta.env.MODE === "workspace") {
   import("./workspace.tsx").then(({ Workspace }) =>
     root.render(<Workspace feeds={<App />} />),
   );
-} else root.render(<App />);
+} else root.render(<Practice feeds={<App />} />);

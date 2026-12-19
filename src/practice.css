@@ -1,0 +1,219 @@
+.showcase header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.showcase :focus {
+  scroll-margin-top: 88px;
+}
+.showcase h1:focus {
+  outline: none;
+}
+.practice-nav {
+  justify-content: space-between;
+  padding-top: 7px;
+}
+.practice-nav .reset-long {
+  margin-left: -4px;
+}
+.practice .intro {
+  margin: 34px 0 28px;
+}
+.practice h1 {
+  margin-top: 9px;
+}
+.practice .eyebrow {
+  color: var(--accent);
+}
+.outcome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  background: #e1efe5;
+  color: var(--pine);
+  border-radius: 30px;
+  padding: 9px 18px;
+}
+.outcome:is(.hold, .research) {
+  background: #ffe8c9;
+  color: #814117;
+}
+.outcome.blocked {
+  background: #fce2d8;
+  color: #963416;
+}
+.outcome svg {
+  width: 20px;
+  height: 20px;
+}
+.worksheet {
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 5px 14px #152e200b;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+}
+.casefile,
+.assessment {
+  padding: clamp(22px, 3vw, 40px);
+}
+.worksheet p {
+  color: #394f48;
+  margin-top: 8px;
+  text-wrap: pretty;
+}
+.casefile {
+  background: #fcfcf9;
+  border-right: 1px solid var(--rule);
+}
+.casefile h2 {
+  margin: 11px 0 4px;
+}
+.casefile > strong {
+  color: var(--pine);
+}
+.evidence {
+  padding-left: 17px;
+  border-left: 3px solid #d1d9cc;
+  margin-top: 22px;
+}
+.evidence.current {
+  border-color: #238058;
+}
+.evidence.current b {
+  color: #176247;
+}
+.evidence p {
+  margin-top: 4px;
+}
+.worksheet h3 {
+  margin: 23px 0 0;
+  font-size: 1.32rem;
+}
+.worksheet .match {
+  margin: 24px 0 0;
+}
+.worksheet .match h3 {
+  margin-top: 9px;
+}
+.worksheet .match .eyebrow {
+  color: var(--pine);
+}
+.practice-actions {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 18px clamp(22px, 3vw, 40px);
+  border-top: 1px solid var(--rule);
+}
+.practice-actions .primary {
+  margin-left: auto;
+}
+.practice-note {
+  color: var(--muted);
+  font-size: 0.88rem;
+  text-align: center;
+  margin: 16px 0 30px;
+}
+.letter {
+  font: 1.08rem/1.45 var(--serif);
+  background: #f8f7ef;
+  margin: 16px 0;
+  border-radius: 8px;
+  padding: 12px 20px 20px;
+}
+.assessment button[aria-pressed="true"] {
+  color: var(--pine);
+  background: #e1efe5;
+  border-color: #238058;
+}
+.showcase select {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+  border-radius: 5px;
+  background: white;
+  border: 1px solid var(--rule);
+  padding: 5px;
+}
+@media (max-width: 800px) {
+  .practice .intro {
+    margin: 18px 0;
+  }
+  .practice h1 {
+    font-size: 2rem;
+  }
+  .practice .intro {
+    position: relative;
+    gap: 0;
+    padding-top: 6px;
+  }
+  .practice .intro .eyebrow {
+    font-size: 0.7rem;
+    letter-spacing: 0.075em;
+  }
+  .outcome {
+    position: absolute;
+    right: 0;
+    top: 0;
+    font-size: 0.8rem;
+    padding: 5px 10px;
+    gap: 5px;
+  }
+  .outcome svg {
+    width: 16px;
+    height: 16px;
+  }
+  .worksheet {
+    display: block;
+    font-size: 0.94rem;
+  }
+  .casefile {
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .worksheet .match,
+  .evidence,
+  .worksheet h3 {
+    margin-top: 15px;
+  }
+  .practice-actions {
+    padding: 14px;
+  }
+  .practice-actions button {
+    font-size: 0.82rem;
+    padding: 10px;
+  }
+}
+@media (max-width: 550px) {
+  .practice-nav nav {
+    gap: 9px;
+  }
+  .practice-nav button {
+    font-size: 0.79rem;
+    padding: 12px 1px;
+  }
+  .practice-nav nav svg,
+  .practice-nav .reset-long {
+    display: none;
+  }
+  .practice-nav {
+    padding-top: 0;
+  }
+}
+@media (max-width: 355px) {
+  .practice-nav svg {
+    display: none;
+  }
+  .practice-nav nav {
+    gap: 6px;
+  }
+  .practice-actions button {
+    flex: 1 0 100%;
+  }
+}

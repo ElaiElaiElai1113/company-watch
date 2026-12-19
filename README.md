@@ -1,12 +1,14 @@
 # Company Watch
 
-A local research inbox for job seekers. Track public RSS and Atom feeds, compare revisions and connect a company's work to your own project examples.
+Find employers, check whether they welcome introductions and draft an inquiry. Keep evidence, work samples and contact history on your computer. Company Watch never sends messages or applies for you.
 
-Use [Developer Outreach Skills](https://github.com/ElaiElaiElai1113/developer-outreach-skills) to turn a saved brief into a verified research note. Company Watch also works on its own.
+**[Try the fictional feed demo](https://company-watch-blush.vercel.app/)** · [Run guided practice from source](#one-minute-practice) · [Start a private workspace](#start-an-employer-list)
 
-![Fictional Northline release with its previous version and a matching work sample](docs/demo.png)
+The hosted link covers the original feed walkthrough. The two stories below are included in this source build. There is no desktop installer in this version.
 
-## Try the one-minute demo
+![A job board and a careers page describe one Fernwick Transit opening. A later update confirms Finland and a scanner test illustrates the required experience.](docs/demo.png)
+
+## One-minute practice
 
 Use Node.js 24 LTS and npm from the repository root.
 
@@ -16,13 +18,19 @@ npm run build
 npm run demo
 ```
 
-Open the loopback URL printed by Vite. Choose **Run check**, then open Northline. Compare the old reservation flow with the group booking update. Check the sample regression test. Save it, simulate a timeout and retry. Saved still contains one revision. Refresh to reset.
+Open the loopback URL printed by Vite. Use **Reset demo** to start over.
 
-The static demo uses bundled fictional data. Only the built `dist/` (never `local-dist/`) directory is intended for a static host. It works at a subpath. The demo simulates checks in memory. Real parsing, transactions and retries run in local mode.
+1. **Developer** starts with two references to one role. Choose **Reveal careers update** to resolve the location hold. Compare the ticket scanner test to the role. Choose **Check contact history** to discover why the reply blocks a duplicate application.
+2. **Designer** starts with a launch announcement. Choose **Read the invitation** to see what changed. Switch between asking about timing and offering a sample. Check permission before sharing any work.
+3. In **Feed inbox** choose **Run check**, then open Northline. Compare its previous reservation flow with group bookings. Save the update, simulate a timeout and retry. **Saved** still contains one revision. Export a fictional brief.
+
+The stories are scripted illustrations. They use preset choices and in-memory state. Only `dist/` is for static hosting. Keep `local-dist/`, the server and workspace private. See [mobile examples and engineering notes](docs/engineering.md).
 
 ## Start an employer list
 
-Run `npm start` after building. Open the printed local address and use **Add company** to save a public HTTPS reference. Select a result to record the next check, dismiss it or restore it. Group matching listings only after verifying they refer to the same employer. **Feed inbox** opens the existing revision history.
+After building, stop the demo with Ctrl+C and run `npm start`. Open the printed local address and use **Add company** to save a public HTTPS reference. Select a result to record the next check, dismiss it or restore it. Group matching listings only after verifying they refer to the same employer. **Feed inbox** opens the existing revision history.
+
+Use a trusted, single-user computer. The local database is unencrypted. For regular use, choose a private [workspace folder](#use-your-own-feeds) before first start. Manual entry, file import and writing work offline. A search sends your filters to Jobicy. A feed check requests each configured URL. Opening external links visits those sites. The optional [Developer Outreach Skills](https://github.com/ElaiElaiElai1113/developer-outreach-skills) reader runs separately. Company Watch has no AI or mailbox connection.
 
 An empty home starts without feeds. To preview a local UTF-8 JSON report (under 10 MB, up to 2,000 entries), use **Import report**, review any partial coverage and select individual Jobicy references. No pages are fetched during import. Previously recorded URLs stay saved with their notes. A report uses this structure (illustrative data only).
 
@@ -116,10 +124,13 @@ The opening explains the job search. The second paragraph gives the reader a rea
 ```mermaid
 flowchart LR
   A[Trusted feeds] --> B[TypeScript worker]
+  J[Jobicy search] --> B
+  K[Manual references and report imports] --> D
   B --> C[Embedded PostgreSQL via PGlite]
-  C --> D[Loopback HTTP API]
-  D --> E[React research inbox]
-  E --> F[Saved JSON brief]
+  C <--> D[Loopback HTTP API]
+  D <--> E[React workspace]
+  E --> F[Saved feed brief]
+  E --> I[Evidence and contact review]
   G[Fictional fixtures] --> H[Static demo]
 ```
 
@@ -127,7 +138,7 @@ The worker reads up to the first 15 usable entries per feed. A source plus GUID,
 
 Matching uses normalized whole terms including phrases. A hit is a reason to inspect the original. Hiring, location eligibility and pay remain unknown. On **Saved**, export an individual brief to use with Developer Outreach Skills. Never publish your private configuration, database, exports or contact history.
 
-## Local API
+## Local feed API
 
 | Method | Route | Response |
 | --- | --- | --- |
@@ -151,7 +162,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Tests cover RSS, Atom, malformed input, retries, concurrent duplicates, saved states across reopens, changed entries and reversions. Playwright exercises keyboard, mobile, desktop, export and timeout recovery with fictional data. CI uses Linux and Node 24.
+Build before testing. The release tests inspect both outputs and restore an earlier feed database. Linux CI runs the complete suite. The Windows smoke job covers the build, upgrade, demo isolation and local employer entry. Both use Node 24 and fictional fixtures. See [test coverage, trade-offs and contribution guide](docs/engineering.md#testing-and-contributing).
 
 ## Boundaries
 
