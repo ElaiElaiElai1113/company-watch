@@ -1,9 +1,12 @@
 node_modules/
 dist/
+local-dist/
+windows-build/
 .env*
 *.local.*
 .watch/
 config.json
+gate-results.json
 saved.json
 queue.json
 research-*.json
@@ -17,3 +20,8 @@ playwright-report/
 *.csv
 *.pem
 .DS_Store
+private-session.txt
+contact-history.json
+route-results.json
+
+opportunity*.json

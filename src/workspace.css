@@ -1,0 +1,325 @@
+.career {
+  padding-bottom: 50px;
+  overflow-wrap: anywhere;
+}
+.career .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.career .empty button {
+  margin-top: 10px;
+}
+.feed-manager {
+  padding-bottom: 14px;
+}
+.feed-manager summary {
+  font-weight: 750;
+  color: var(--pine);
+}
+.feed-manager summary span {
+  font-size: 0.83rem;
+  margin-left: auto;
+}
+.feed-manager .sheet {
+  margin-top: 8px;
+  max-width: none;
+  padding: clamp(14px, 2vw, 24px);
+  font-size: 0.92rem;
+  color: var(--muted);
+  gap: 12px;
+}
+.feed-manager form,
+.feed-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: end;
+  color: #182f29;
+}
+.feed-manager form label,
+.feed-row > div {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.feed-manager form label:nth-child(2) {
+  flex-grow: 2;
+}
+@media (max-width: 600px) {
+  .feed-manager form label {
+    flex-basis: 100%;
+  }
+}
+.feed-row {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+  align-items: center;
+}
+.feed-row small {
+  color: var(--muted);
+}
+.feed-manager [role="alert"] {
+  color: #9c3317;
+}
+.career .intro h1 {
+  margin-top: 5px;
+}
+.career h2 {
+  font-size: clamp(1.85rem, 4vw, 2.5rem);
+  margin: 8px 0;
+}
+.career .desk {
+  margin-top: 18px;
+}
+.sheet,
+.starter {
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 15px;
+  padding: clamp(18px, 4vw, 44px);
+}
+.sheet {
+  max-width: 690px;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.career label:not(.tools label) {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.career :is(.sheet, article) :is(input, select, textarea) {
+  width: 100%;
+  font: inherit;
+  font-weight: 500;
+  color: inherit;
+  background: white;
+  padding: 11px;
+  border-radius: 7px;
+  border: 1px solid #8a9c91;
+  min-width: 0;
+}
+.career textarea {
+  min-height: 95px;
+  resize: vertical;
+}
+.career label.choice {
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+}
+.career article form {
+  margin: 20px 0 0;
+}
+.career article a {
+  margin: 16px 0 4px;
+}
+.career small {
+  color: var(--muted);
+}
+.screen form,
+.screen fieldset,
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.screen fieldset {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 16px;
+}
+.screen legend,
+.screen summary {
+  font-weight: 750;
+  color: var(--pine);
+}
+.screen summary:before {
+  content: "+" / "";
+}
+.screen details[open] > summary:before {
+  content: "−" / "";
+}
+.screen summary {
+  padding: 10px 0;
+}
+.decision {
+  background: #eff4ed;
+  border-left: 3px solid var(--pine);
+  padding: 14px 18px;
+  margin: 16px 0;
+  font-size: 0.92rem;
+}
+.screen .decision a {
+  margin-top: 6px;
+}
+.screen code {
+  overflow-wrap: anywhere;
+}
+.local-writer code {
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+}
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 12px;
+}
+.comparison > div {
+  background: #eff4ed;
+  border-radius: 8px;
+  padding: 14px;
+}
+.comparison p {
+  margin-bottom: 0;
+}
+.career article .local-writer > p {
+  margin: 12px 0;
+}
+.local-writer [tabindex]:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 3px;
+}
+.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.starter {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 8%;
+  align-items: center;
+}
+.starter p {
+  color: var(--muted);
+  max-width: 49ch;
+  margin: 14px 0 24px;
+}
+.starter ol {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+  margin: 0;
+}
+.starter li,
+.group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--rule);
+  padding: 16px 0;
+}
+.starter li:before {
+  counter-increment: step;
+  content: "0" counter(step);
+  color: var(--accent);
+  font: 600 1.25rem var(--serif);
+}
+.group {
+  padding: 10px 20px;
+  background: #edf1ea;
+  color: var(--pine);
+}
+.bar button {
+  color: var(--pine);
+}
+.career article form .actions {
+  margin-top: 14px;
+}
+.feedreturn {
+  margin: 8px 4%;
+}
+@media (max-width: 800px) {
+  .starter {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .career .line small {
+    margin: 8px 0;
+  }
+  .career.reading .line {
+    display: none;
+  }
+  .career .intro {
+    gap: 12px;
+  }
+  .bar button {
+    font-size: 0.8rem;
+    padding: 8px;
+  }
+}
+
+.discovery,
+.query {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.query {
+  padding: 16px;
+  border-radius: 10px;
+  background: #f0f3e9;
+}
+.discovery small {
+  display: block;
+}
+@media (min-width: 600px) {
+  .discovery .split {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.importSelection {
+  position: sticky;
+  bottom: 12px;
+}
+.setup form {
+  margin: 0;
+}
+.setup .workAdvice {
+  grid-column: 1 / -1;
+}
+.setup fieldset,
+.setup .suggestion {
+  gap: 16px;
+}
+.setup .criterion,
+.setup .suggestion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.setup .suggestion {
+  background: #f0f3e9;
+  padding: 14px;
+  border-radius: 10px;
+  margin-block: 12px;
+}
+.setup details p {
+  margin-block: 10px;
+}
+.setup .actions {
+  margin-top: 8px;
+}
+.setup :is(label, details, legend) {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (min-width: 600px) {
+  .setup .criterion {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 599px) {
+  .setup .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setup .criterion {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--rule);
+  }
+}

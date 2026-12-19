@@ -1,4 +1,8 @@
 import { SaxesParser } from "saxes";
+import { request } from "node:https";
+import type { IncomingMessage } from "node:http";
+import { publicLookup } from "./jobicyHttp.ts";
+import { link } from "./references.ts";
 import type { Entry } from "../src/model.ts";
 import { setTimeout as sleep } from "node:timers/promises";
 export function webLink(value: string, base?: string) {
@@ -116,24 +120,33 @@ export function parseFeed(xml: string, source: string): Entry[] {
 }
 class Permanent extends Error {}
 export async function requestFeed(url: string) {
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(12000),
-    redirect: "manual",
-    headers: { "User-Agent": "CompanyWatch/0.1 RSS reader" },
+  // Reject literals before request(): Node skips lookup for IP addresses.
+  if (!link.safeParse(url).success)
+    throw new Permanent("Public HTTPS required");
+  const response = await new Promise<IncomingMessage>((resolve, reject) => {
+    request(
+      new URL(url),
+      {
+        agent: false,
+        lookup: publicLookup,
+        signal: AbortSignal.timeout(12000),
+        headers: { "User-Agent": "CompanyWatch/0.1 RSS reader" },
+      },
+      resolve,
+    )
+      .on("error", reject)
+      .end();
   });
-  if (!response.ok || !response.body) {
-    await response.body?.cancel();
+  const status = response.statusCode ?? 0;
+  if (status !== 200) {
+    response.destroy();
     const Failure =
-      response.status === 408 ||
-      response.status === 429 ||
-      response.status >= 500
-        ? Error
-        : Permanent;
-    throw new Failure("HTTP " + response.status);
+      status === 408 || status === 429 || status >= 500 ? Error : Permanent;
+    throw new Failure("HTTP " + status);
   }
   const parts: Uint8Array[] = [];
   let size = 0;
-  for await (const part of response.body) {
+  for await (const part of response) {
     size += part.length;
     if (size > 5_000_000) throw new Permanent("Feed exceeds 5 MB");
     parts.push(part);
@@ -154,7 +167,9 @@ export async function read(url: string, load = requestFeed, delay = 500) {
         attempts,
         error:
           error instanceof Error &&
-          /^(HTTP \d+|Feed exceeds 5 MB)$/.test(error.message)
+          /^(HTTP \d+|Feed exceeds 5 MB|Public HTTPS required)$/.test(
+            error.message,
+          )
             ? error.message
             : "Connection failed or timed out",
         entries: [],

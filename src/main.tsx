@@ -18,6 +18,7 @@ import {
 import "@fontsource-variable/manrope/index.css";
 import "@fontsource-variable/source-serif-4/index.css";
 import "./style.css";
+import { Practice } from "./Practice.tsx";
 import { start, simulate } from "./demo.ts";
 import {
   brief,
@@ -26,7 +27,6 @@ import {
   type Change,
   type Review,
 } from "./model.ts";
-const demo = document.documentElement.dataset.mode === "demo";
 const tabs = { inbox: "Inbox", saved: "Saved", dismissed: "Dismissed" };
 const date = (s: string | null) =>
   s
@@ -48,7 +48,7 @@ async function api(path: string): Promise<State> {
   if (!res.ok) throw Error();
   return res.json();
 }
-function exportBrief(c: Change, data: State) {
+function exportBrief(c: Change, data: State, demo: boolean) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify({ ...brief(c, data.projects), demo }, null, 2)], {
@@ -60,11 +60,20 @@ function exportBrief(c: Change, data: State) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-function App() {
+function App({
+  sample = false,
+  Manager,
+}: {
+  sample?: boolean;
+  Manager?: typeof import("./workspace.tsx").FeedManager;
+}) {
+  const demo = import.meta.env.MODE !== "workspace" || sample;
   const [data, set] = useState<State>(
     demo ? start : { changes: [], projects: [], health: [] },
   );
   const [busy, pending] = useState(!demo),
+    [ready, loaded] = useState(false),
+    [editing, edit] = useState(false),
     [error, problem] = useState(false),
     [notice, say] = useState("");
   const [tab, view] = useState<Review>("inbox"),
@@ -73,7 +82,8 @@ function App() {
     [filter, limit] = useState(false),
     [open, show] = useState(false);
   const detail = useRef<HTMLElement>(null);
-  const bad = data.health.filter((h) => h.error);
+  const bad = data.health.filter((h) => !h.paused && h.error);
+  const enabled = data.health.filter((h) => !h.paused).length;
   const changes = data.changes
     .slice()
     .sort(
@@ -115,6 +125,7 @@ function App() {
         };
       else next = simulate(data, path === "timeout");
       set(next);
+      loaded(true);
       if (status) {
         say(c.company + " moved to " + tabs[status] + ".");
         show(false);
@@ -146,22 +157,24 @@ function App() {
   const issue = bad.some((h) => h.url === c?.source);
   return (
     <>
-      <header>
-        <div className="wrap bar">
-          <div className="brand">
-            <Radar />
-            Company Watch
+      {!demo && (
+        <header>
+          <div className="wrap bar">
+            <div className="brand">
+              <Radar />
+              Company Watch
+            </div>
+            <div className="mode">
+              <i />
+              Private workspace
+            </div>
           </div>
-          <div className="mode">
-            <i />
-            {demo ? "Fictional demo" : "Private workspace"}
-          </div>
-        </div>
-      </header>
+        </header>
+      )}
       <main className={"wrap " + (open ? "reading" : "")}>
         <div className="intro">
           <div>
-            <h1>Research inbox</h1>
+            <h1 tabIndex={-1}>Research inbox</h1>
             <p>Track company updates and connect them to your work.</p>
           </div>
           <div className="actions">
@@ -176,14 +189,34 @@ function App() {
             )}
             <button
               className="primary"
-              disabled={busy}
+              disabled={busy || (!demo && !enabled)}
               onClick={() => run("check")}
             >
               <RefreshCw />
-              {busy ? "Checking…" : bad.length ? "Retry check" : "Run check"}
+              {busy && !editing
+                ? "Checking…"
+                : bad.length
+                  ? "Retry check"
+                  : "Run check"}
             </button>
           </div>
         </div>
+        {Manager && ready && (
+          <Manager
+            health={data.health}
+            busy={busy}
+            pending={(value) => {
+              edit(value);
+              pending(value);
+            }}
+            update={(next) => {
+              set(next);
+              show(false);
+              say("");
+              problem(false);
+            }}
+          />
+        )}
         {error && (
           <div className="warn" role="alert">
             Cannot reach the local workspace. Check the server and reload before
@@ -210,26 +243,29 @@ function App() {
               </button>
             ))}
           </nav>
-          <details className="sources">
-            <summary>
-              <Rss />
-              {data.health.length} sources
-            </summary>
-            <div>
-              {data.health.map((h) => (
-                <p key={h.company + h.url}>
-                  <b>{h.company}</b> {h.error || (!h.last ? "Unchecked" : "OK")}
-                  <br />
-                  Last success · {stamp(h.last)}
-                </p>
-              ))}
-            </div>
-          </details>
+          {demo && (
+            <details className="sources">
+              <summary>
+                <Rss />
+                {data.health.length} sources
+              </summary>
+              <div>
+                {data.health.map((h) => (
+                  <p key={h.company + h.url}>
+                    <b>{h.company}</b>{" "}
+                    {h.error || (!h.last ? "Unchecked" : "OK")}
+                    <br />
+                    Last success · {stamp(h.last)}
+                  </p>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
         <div className="message" role="status">
           {notice ||
             (demo
-              ? "Run a check to uncover a new release from Northline. Refresh to reset the demo."
+              ? "Run a check to uncover a new release from Northline. Leaving this inbox resets the sample."
               : "Review each source before using a match for outreach.")}
         </div>
         <div className="desk">
@@ -237,13 +273,26 @@ function App() {
             <div className="tools">
               <label>
                 <Search />
-                <input
-                  type="search"
-                  value={query}
-                  placeholder="Search updates"
-                  aria-label="Search updates"
-                  onChange={(e) => search(e.target.value)}
-                />
+                {demo ? (
+                  <select
+                    value={query}
+                    aria-label="Filter by company"
+                    onChange={(e) => search(e.target.value)}
+                  >
+                    <option value="">All companies</option>
+                    {data.health.map((h) => (
+                      <option key={h.company}>{h.company}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="search"
+                    value={query}
+                    placeholder="Search updates"
+                    aria-label="Search updates"
+                    onChange={(e) => search(e.target.value)}
+                  />
+                )}
               </label>
               <button aria-pressed={filter} onClick={() => limit(!filter)}>
                 Matches only {filter && <Check />}
@@ -257,7 +306,9 @@ function App() {
                     : query || filter
                       ? "No matching updates. Try another filter."
                       : tab === "inbox"
-                        ? "Your inbox is clear. Run a check for updates."
+                        ? enabled
+                          ? "Your inbox is clear. Run a check for updates."
+                          : "Add an active feed to start checking for updates."
                         : "No updates here yet."}
                 </div>
               )}
@@ -388,7 +439,7 @@ function App() {
                   {tab === "saved" && (
                     <button
                       className="primary"
-                      onClick={() => exportBrief(c, data)}
+                      onClick={() => exportBrief(c, data, demo)}
                     >
                       <Download />
                       Export brief
@@ -407,4 +458,14 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const root = createRoot(document.getElementById("root")!);
+if (import.meta.env.MODE === "workspace") {
+  import("./workspace.tsx").then(({ Workspace, FeedManager }) =>
+    root.render(
+      <Workspace
+        feeds={<App Manager={FeedManager} />}
+        practice={<Practice feeds={<App sample />} />}
+      />,
+    ),
+  );
+} else root.render(<Practice feeds={<App />} />);

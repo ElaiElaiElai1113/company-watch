@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import dns from "node:dns/promises";
+import https from "node:https";
+import { syncBuiltinESMExports } from "node:module";
+import { publicLookup } from "../server/jobicyHttp.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -71,6 +75,112 @@ test("retry temporary failure only up to three times", async () => {
     3,
   );
   assert.equal((await read(source.url, async () => "<rss/>", 0)).attempts, 1);
+});
+test("feed transport pins public DNS, rejects mixed answers, literals and redirects", async (t) => {
+  const addresses = [{ address: "1.1.1.1", family: 4 }];
+  t.mock.method(dns, "lookup", async () => addresses);
+  const get = t.mock.method(
+    https,
+    "request",
+    (_url: URL, options: https.RequestOptions, respond: Function) => {
+      assert.equal(options.lookup, publicLookup);
+      assert.equal(options.agent, false);
+      return {
+        on() {
+          return this;
+        },
+        end() {
+          respond({ statusCode: 302, destroy() {} });
+        },
+      };
+    },
+  );
+  syncBuiltinESMExports();
+  try {
+    const lookup = () =>
+      new Promise((resolve, reject) =>
+        publicLookup("example.org", { all: true }, (err, result) =>
+          err ? reject(err) : resolve(result),
+        ),
+      );
+    assert.deepEqual(await lookup(), addresses);
+    addresses.push({ address: "127.0.0.1", family: 4 });
+    await assert.rejects(lookup(), /DNS/);
+    for (const bad of [
+      "http://example.org",
+      "https://user@example.org",
+      "https://localhost",
+      "https://printer.local",
+      "https://127.1",
+      "https://[::1]",
+      "https://example.org:8888/",
+    ]) {
+      assert.equal(
+        (await read(bad, undefined, 0)).error,
+        "Public HTTPS required",
+      );
+    }
+    assert.equal(get.mock.callCount(), 0);
+    assert.equal((await read(source.url, undefined, 0)).error, "HTTP 302");
+    assert.equal(get.mock.callCount(), 1);
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+});
+test("local feed membership survives restart, config wins and removal preserves v1 history", async () => {
+  const tmp = await mkdtemp(join(tmpdir(), "watch-feeds-"));
+  const legacy = { ...source, url: "https://EXAMPLE.org:443/news#old" };
+  const add = { operation: "add", ...source };
+  const remove = { operation: "remove", url: legacy.url };
+  let db = await openStore([legacy], [], tmp);
+  try {
+    await assert.rejects(db.editFeed(add), /Duplicate/);
+    await assert.rejects(db.editFeed(remove), /Conflict/);
+    await db.scan(async () => rss());
+    const [entry] = (await db.state()).changes;
+    await db.review(entry.id, "saved");
+    const saved = brief((await db.state()).changes[0], []);
+    await db.close();
+    db = await openStore([], [], tmp);
+    await db.editFeed(add);
+    await assert.rejects(
+      db.editFeed({ ...add, url: source.url + "#dup" }),
+      /Duplicate/,
+    );
+    const run = db.scan(async () => rss());
+    await assert.rejects(db.editFeed(remove), /Conflict/);
+    await run;
+    await db.close();
+    db = await openStore([], [], tmp, undefined, ["example.org", "jobicy"]);
+    const state = await db.state();
+    assert.equal(state.health[0].removable, true);
+    assert.equal(state.health[0].paused, true);
+    let calls = 0;
+    await db.scan(async () => {
+      calls++;
+      return atom;
+    });
+    assert.equal(calls, 0);
+    for (const url of [
+      "https://news.example.org/feed",
+      "https://jobicy.com/rss",
+    ])
+      await assert.rejects(db.editFeed({ ...add, url }), /Paused/);
+    await db.close();
+    db = await openStore([legacy], [], tmp);
+    assert.equal((await db.state()).health.length, 1);
+    await assert.rejects(db.editFeed(remove), /Conflict/);
+    await db.close();
+    db = await openStore([], [], tmp);
+    await db.editFeed(remove);
+    assert.deepEqual((await db.state()).changes, []);
+    await db.editFeed(add);
+    assert.deepEqual(brief((await db.state()).changes[0], []), saved);
+  } finally {
+    await db.close();
+    await rm(tmp, { recursive: true, force: true });
+  }
 });
 test("overlapping reads, failed refresh, review persistence, revision history and rollback", async () => {
   const tmp = await mkdtemp(join(tmpdir(), "company-watch-"));

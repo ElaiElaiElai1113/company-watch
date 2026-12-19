@@ -1,0 +1,28 @@
+{
+  "format": "company-watch/1",
+  "id": "sample-revision",
+  "company": "Fernwick Transit",
+  "source": "https://fernwick.example/feed",
+  "seen": "2026-05-04T12:00:00.000Z",
+  "entry": {
+    "key": "sample-ticket",
+    "title": "Ticket scanner update",
+    "summary": "Stations now check for repeat scans.",
+    "url": "https://fernwick.example/news/1",
+    "published": null
+  },
+  "previous": null,
+  "review": "saved",
+  "matches": [
+    {
+      "name": "Transit app",
+      "proof": "I tested ticket scanning.",
+      "verification": "I replayed one ticket twice and checked that the gate opened once.",
+      "terms": ["ticket scanner"]
+    }
+  ],
+  "hiring": "unknown",
+  "eligibility": "unknown",
+  "pay": "unknown",
+  "demo": false
+}
