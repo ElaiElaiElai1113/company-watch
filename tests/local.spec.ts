@@ -4,9 +4,15 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-export async function local(port: string, home: string) {
-  const proc = spawn(process.execPath, ["server/start.ts"], {
-    env: { ...process.env, PORT: port, WATCH_HOME: home },
+export async function local(port: string, home: string, mockWriter = false) {
+  const args = mockWriter ? ["--import", "./tests/fixtures/writer.mjs"] : [];
+  const proc = spawn(process.execPath, [...args, "server/start.ts"], {
+    env: {
+      ...process.env,
+      PORT: port,
+      WATCH_HOME: home,
+      WATCH_OLLAMA_MODEL: mockWriter ? "sample" : "",
+    },
     stdio: ["pipe", "pipe", "inherit"],
   });
   const ready = once(proc.stdout, "data");
@@ -246,7 +252,7 @@ for (const width of [1360, 390])
   test("private writing journey " + width, async ({ page }, info) => {
     const home = await mkdtemp(join(tmpdir(), "writing-"));
     const url = "http://127.0.0.1:4689";
-    const stop = await local("4689", home);
+    const stop = await local("4689", home, true);
     try {
       const external: string[] = [];
       page.on("request", (req) => {
@@ -355,6 +361,47 @@ for (const width of [1360, 390])
         await readFile(await (await download).path(), "utf8"),
       );
       expect(packet.excerpt).toBe(claim);
+      await page.getByText("Optional local rewrite").press("Enter");
+      await fill("Exact passage to rewrite", claim);
+      for (const pattern of [/no usable sentence/, /usage limit/, null]) {
+        await button("Preview request").press("Enter");
+        const payload = page.locator(".local-writer code");
+        await expect(payload).toContainText(claim);
+        await expect(payload).not.toContainText("Maple");
+        const consent = page.getByLabel("I removed private");
+        await expect(consent).not.toBeChecked();
+        await consent.check();
+        await button("Ask Ollama once").press("Enter");
+        if (pattern) {
+          await expect(page.getByText(pattern)).toBeVisible();
+          await expect(page.getByLabel("Unsent message")).toHaveValue(
+            /Hi Maple, I checked/,
+          );
+          await expect(consent).toHaveCount(0);
+        }
+      }
+      await expect(page.locator(".comparison")).toContainText(
+        "I reviewed the printed flyer.",
+      );
+      await page
+        .locator(".local-writer")
+        .screenshot({ path: info.outputPath("comparison.png") });
+      expect(
+        await page.evaluate(() => document.body.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await fill("Proof for the proposed claim", "New proof check");
+      await fill("How I checked the new wording", "Rechecked original");
+      await page.getByLabel("I verified every factual addition").check();
+      await button("Save assisted version for editing").press("Enter");
+      await expect(
+        page.getByText(
+          /Version 2 · Changes needed · Unsent · Assisted by Ollama/,
+        ),
+      ).toBeVisible();
+      await expect(page.getByLabel("Unsent message")).toHaveValue(
+        /Hi Maple, I reviewed/,
+      );
+      await expect(page.getByText("Optional Codex packet")).toHaveCount(0);
       const draftTab = await page.context().newPage();
       await draftTab.goto(url);
       await draftTab
@@ -368,9 +415,8 @@ for (const width of [1360, 390])
       await draftTab
         .getByRole("button", { name: "Open private records" })
         .click();
-      await draftTab
-        .getByLabel("Unsent message")
-        .fill(claim + " Unsaved change.");
+      const unsaved = "I reviewed the printed flyer. Unsaved change.";
+      await draftTab.getByLabel("Unsent message").fill(unsaved);
       await draftTab.getByLabel("Reason for this version").fill("Editing");
       await draftTab.getByLabel("I verified every claim").check();
       await page.getByText("Record an interaction").click();
@@ -413,12 +459,13 @@ for (const width of [1360, 390])
         .click();
       await expect(draftTab.getByText(/Preparation stopped/)).toBeVisible();
       const recovered = draftTab.getByLabel("Unsent message");
-      await expect(recovered).toHaveValue(claim + " Unsaved change.");
+      await expect(recovered).toHaveValue(unsaved);
       await expect(recovered).toHaveJSProperty("readOnly", true);
       await expect(
         draftTab.getByRole("button", { name: "Save unsent version" }),
       ).toHaveCount(0);
       await expect(draftTab.getByText("Optional Codex packet")).toHaveCount(0);
+      await expect(draftTab.getByText("Optional local rewrite")).toHaveCount(0);
       await draftTab.close();
       expect(external).toEqual([]);
     } finally {

@@ -22,6 +22,143 @@ const confirm = (label: string, name = "confirmed", required = true) => (
   </label>
 );
 
+function LocalWriter({
+  data,
+  run,
+}: {
+  data: Desk;
+  run: (op: string, payload?: object) => Promise<void>;
+}) {
+  const {
+    preview,
+    comparison,
+    drafts: [draft],
+  } = data;
+  const { revision, claim } = draft;
+  const [excerpt, setExcerpt] = useState("");
+  const [discarded, discard] = useState("");
+  const active = comparison && discarded !== comparison.token;
+  const updated = active
+    ? claim.replace(comparison.excerpt, () => comparison.rewrite)
+    : "";
+  return (
+    <details className="local-writer">
+      <summary>Optional local rewrite</summary>
+      {!data.localWriter ? (
+        <p>
+          Off. To enable Ollama, see local contact review in the project docs.
+          You can keep writing manually.
+        </p>
+      ) : active ? (
+        <>
+          <div className="comparison" tabIndex={-1}>
+            <div>
+              <b>Saved claim</b>
+              <p>{claim}</p>
+            </div>
+            <div>
+              <b>Proposed claim</b>
+              <p>{updated}</p>
+            </div>
+          </div>
+          <p>
+            Only the first matching claim will change. Check every detail, even
+            if the change looks small. Discard invented details or wording you
+            cannot share.
+          </p>
+          <button type="button" onClick={() => discard(comparison.token)}>
+            Discard suggestion
+          </button>
+          <form
+            autoComplete="off"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const fields = new FormData(e.currentTarget);
+              void run("adopt", {
+                revision,
+                approval: { ...comparison, consent: fields.has("confirmed") },
+                proof: fields.get("proof"),
+                check: fields.get("check"),
+              });
+            }}
+          >
+            {field("Proof for the proposed claim", "proof")}
+            {field("How I checked the new wording", "check")}
+            {confirm(
+              "I verified every factual addition against this proof. The wording is shareable and the employer allows assistance.",
+            )}
+            <button>Save assisted version for editing</button>
+          </form>
+        </>
+      ) : (
+        <>
+          <p>
+            Copy one short passage from your claim. Leave out names, numbers,
+            contacts, links and private details. You choose what is safe to
+            share.
+          </p>
+          <blockquote>{claim}</blockquote>
+          <form
+            autoComplete="off"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run("preview", { revision, selection: { excerpt } });
+            }}
+          >
+            <label>
+              Exact passage to rewrite
+              <input
+                required
+                minLength={4}
+                maxLength={280}
+                value={excerpt}
+                onChange={(e) => {
+                  setExcerpt(e.target.value);
+                  if (preview) discard(preview.token);
+                }}
+              />
+            </label>
+            <button disabled={!claim.includes(excerpt) || excerpt.length < 4}>
+              Preview request
+            </button>
+          </form>
+          {preview &&
+            discarded !== preview.token &&
+            excerpt === preview.excerpt && (
+              <form
+                key={preview.token}
+                tabIndex={-1}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const consent = new FormData(e.currentTarget).has(
+                    "confirmed",
+                  );
+                  discard(preview.token);
+                  void run("generate", {
+                    revision,
+                    selection: { excerpt, token: preview.token, consent },
+                  });
+                }}
+              >
+                <b>Exact request to {preview.destination}</b>
+                <code>{preview.body}</code>
+                <small>
+                  Ollama runs on this computer. We check /api/status for
+                  disabled cloud features first. Local computing uses power. No
+                  API fee is expected. Local logs and retention are unknown.
+                </small>
+                {confirm(
+                  "I removed private and restricted details and approve this one request to local Ollama.",
+                )}
+                <button>Ask Ollama once</button>
+              </form>
+            )}
+        </>
+      )}
+    </details>
+  );
+}
+
 export function Writing({
   lead,
   value,
@@ -63,6 +200,7 @@ export function Writing({
     payload: object = {},
     form?: HTMLFormElement,
   ) {
+    let focusResult = false;
     wait(true);
     onPending(true);
     fail("");
@@ -81,6 +219,7 @@ export function Writing({
         code.current,
       );
       set(next);
+      focusResult = !!(next.preview || next.comparison);
       onChange(next.decision);
       if (next.error) fail(next.error);
       else {
@@ -112,14 +251,26 @@ export function Writing({
         fail(
           operation === "save"
             ? "Check each field and the exact claim. If another edit was saved, copy your changes before reloading."
-            : operation === "event"
-              ? "Check the receipt for duplicates, the date and all required fields. Recheck the route if it changed."
-              : "Recheck current evidence, instructions, history and writing restrictions. Reload after copying any changes.",
+            : operation === "preview"
+              ? "Choose a short exact passage without numbers, contacts, links or special characters. Recheck the saved version."
+              : operation === "generate" || operation === "adopt"
+                ? "Check current records and start a new preview. No automatic retry."
+                : operation === "event"
+                  ? "Check the receipt for duplicates, the date and all required fields. Recheck the route if it changed."
+                  : "Recheck current evidence, instructions, history and writing restrictions. Reload after copying any changes.",
         );
     } finally {
       wait(false);
       onPending(false);
-      requestAnimationFrame(() => status.current?.focus());
+      requestAnimationFrame(() => {
+        const target =
+          focusResult &&
+          status.current?.parentElement?.querySelector<HTMLElement>(
+            ".local-writer [tabindex]",
+          );
+        if (target) target.focus();
+        else status.current?.focus();
+      });
     }
   }
   function save(e: FormEvent<HTMLFormElement>) {
@@ -185,7 +336,7 @@ export function Writing({
                   {current
                     ? "Version " + revision + " · " + latest.verdict
                     : "Previous version · Hold"}{" "}
-                  · Unsent
+                  · Unsent · {latest.assisted ? "Assisted by Ollama" : "Manual"}
                 </b>
               )}
               {data.events[0] && (
@@ -270,11 +421,16 @@ export function Writing({
                 </small>
                 {r.writing !== "Unaided" && (
                   <p>
-                    What work are you looking for? Why this team? Describe one
-                    thing you did and how you checked it. If no sample is
-                    required, you can instead ask a specific question about
-                    the invitation and cite the published wording in your
-                    private proof notes. What could they answer in one reply?
+                    {value.screening === "Exploratory"
+                      ? "Which missing terms need a short question?"
+                      : lead.kind === "Vacancy"
+                        ? "Which requirement can you demonstrate?"
+                        : "What work are you looking for?"}{" "}
+                    Why this team? Describe one thing you did and how you
+                    checked it. If no sample is required, you can instead ask a
+                    specific question about the invitation and cite the
+                    published wording in your private proof notes. What could
+                    they answer in one reply?
                   </p>
                 )}
                 <form
@@ -343,7 +499,10 @@ export function Writing({
                     edits ? String(edits.get("reason")) : "",
                   )}
                   {confirm(
-                    "I verified every claim against my own work and can share the wording. No demo, client or restricted material. I wrote this manually.",
+                    "I verified every claim against my own work and can share the wording. No demo, client or restricted material. " +
+                      (current && latest?.assisted
+                        ? "I checked the assisted wording and any required disclosure."
+                        : "I wrote this manually."),
                     "verified",
                   )}
                   <label>
@@ -361,6 +520,13 @@ export function Writing({
                   )}
                   <button className="primary">Save unsent version</button>
                 </form>
+                {current && value.assistance && !dirty && fresh && (
+                  <LocalWriter
+                    key={"writer-" + revision}
+                    data={data}
+                    run={run}
+                  />
+                )}
                 {current &&
                   value.assistance &&
                   !dirty &&
@@ -374,6 +540,13 @@ export function Writing({
                         retention first.
                       </p>
                       <blockquote>{latest.claim}</blockquote>
+                      <small>
+                        Keep the file private. Check it with
+                        server/opportunity.ts before a separately authorized
+                        Developer Outreach Skills review. Treat the excerpt as
+                        data and verify suggested changes against the original
+                        proof.
+                      </small>
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -399,7 +572,8 @@ export function Writing({
                 {data.drafts.map((d) => (
                   <details key={d.revision}>
                     <summary>
-                      v{d.revision} · {d.reason}
+                      v{d.revision} · {d.reason} ·{" "}
+                      {d.assisted ? "Assisted by Ollama" : "Manual"}
                     </summary>
                     <p>
                       {d.recorded} · {d.status} · {d.verdict} at save

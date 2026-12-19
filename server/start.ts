@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import lockfile from "proper-lockfile";
 import { z } from "zod";
 import { openStore } from "./store.ts";
+import { openOllama } from "./ollama.ts";
 import { webLink } from "./feed.ts";
 import { brief } from "../src/model.ts";
 const dir = resolve(process.env.WATCH_HOME || ".watch");
@@ -53,7 +54,12 @@ if (!config.success)
 const release = await lockfile.lock(dir, { stale: 30000 });
 const secret = randomUUID();
 const { sources, projects } = config.data;
-const db = await openStore(sources, projects, join(dir, "pg"));
+const db = await openStore(
+  sources,
+  projects,
+  join(dir, "pg"),
+  openOllama(process.env.WATCH_OLLAMA_MODEL),
+);
 await db.leads.protect(!!config.data.screening.gate);
 const policy = config.data.screening;
 // Keep the profile snapshot stable from screening through each protected write.

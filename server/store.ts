@@ -1,6 +1,7 @@
 import { openDiscovery } from "./jobicy.ts";
 import { openProfile } from "./profile.ts";
 import { openWriting } from "./writing.ts";
+import type { openOllama } from "./ollama.ts";
 import { openContacts } from "./contacts.ts";
 import { openLeads } from "./leads.ts";
 import { PGlite } from "@electric-sql/pglite";
@@ -18,6 +19,7 @@ export async function openStore(
   sources: Source[],
   projects: Project[],
   dir?: string,
+  writer?: ReturnType<typeof openOllama>,
 ) {
   const db = new PGlite(dir);
   await db.exec(`
@@ -131,7 +133,7 @@ export async function openStore(
     leads: await openLeads(db),
     discover: await openDiscovery(db),
     contacts: await openContacts(db),
-    writing: await openWriting(db),
+    writing: await openWriting(db, writer),
     check,
     state,
     review,

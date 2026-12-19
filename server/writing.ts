@@ -11,6 +11,7 @@ import {
 import type { Lead } from "./leads.ts";
 import { dateAt, hash, pay } from "./screen.ts";
 import { packetSchema, type Packet } from "./opportunity.ts";
+import { openOllama, type Preview, type Comparison } from "./ollama.ts";
 
 const note = z
   .string()
@@ -39,6 +40,7 @@ const draftSchema = z
       (v.verdict !== "Ready for human review" || v.reviewed),
   );
 type Draft = z.infer<typeof draftSchema> & {
+  assisted?: "Ollama";
   recorded: string;
   revision: number;
   evidence: string;
@@ -92,6 +94,9 @@ const reviewSchema = z.strictObject({
   checked: z.iso.date(),
 });
 export type Desk = {
+  localWriter: boolean;
+  preview?: Preview;
+  comparison?: Comparison;
   decision: ContactDecision;
   drafts: Draft[];
   events: Event[];
@@ -117,9 +122,10 @@ function due(event: Event, zone: string, today: string) {
   );
 }
 
-export async function openWriting(db: PGlite) {
+export async function openWriting(db: PGlite, writer = openOllama()) {
   await db.exec(`
  CREATE TABLE IF NOT EXISTS draft_versions(lead text REFERENCES leads(id),revision int,item jsonb NOT NULL,PRIMARY KEY(lead,revision));
+ CREATE TABLE IF NOT EXISTS assistance_requests(lead text,revision int,route text,recorded timestamptz DEFAULT now(),result text NOT NULL, FOREIGN KEY(lead,revision) REFERENCES draft_versions(lead,revision));
  CREATE TABLE IF NOT EXISTS contact_events(n bigserial PRIMARY KEY,lead text REFERENCES leads(id),receipt text UNIQUE NOT NULL,item jsonb NOT NULL);
  CREATE INDEX IF NOT EXISTS events_by_lead ON contact_events(lead,n);
  CREATE TABLE IF NOT EXISTS thread_reviews(receipt text PRIMARY KEY REFERENCES contact_events(receipt),item jsonb NOT NULL);
@@ -158,26 +164,71 @@ export async function openWriting(db: PGlite) {
         )
       ).rows.map((v) => v.item);
       let error: string | undefined,
+        preview: Preview | undefined,
+        comparison: Comparison | undefined,
         packet: Packet | undefined,
         suggestion: string | undefined;
       const active = () =>
         decision.status === "Manual draft" &&
         drafts[0]?.route === review.digest &&
         drafts[0].leadVersion === leadVersion;
-      if (op === "save" || op === "packet") {
+      if (["save", "packet", "preview", "generate", "adopt"].includes(op)) {
         const { revision } = z.object({ revision: z.int() }).parse(input);
         if (revision !== (drafts[0]?.revision ?? 0)) throw Error("Conflict");
-        if (decision.status !== "Manual draft") {
+        const previous = drafts[0];
+        const scope = hash([id, leadVersion, review.digest, revision]);
+        if (
+          decision.status !== "Manual draft" ||
+          (op !== "save" &&
+            op !== "packet" &&
+            (!decision.assistance || !active()))
+        ) {
           // Commit newly observed history even on a denied write.
           error =
             "Preparation stopped. Recheck evidence and contact restrictions.";
-        } else if (op === "save") {
-          const { draft } = request
-            .extend({ revision: z.int(), draft: draftSchema })
-            .strict()
-            .parse(input);
+        } else if (op === "save" || op === "adopt") {
+          let draft: z.infer<typeof draftSchema>;
+          if (op === "adopt") {
+            const {
+              approval,
+              proof,
+              check: verification,
+            } = request
+              .extend({
+                revision: z.int(),
+                approval: z.unknown(),
+                proof: note,
+                check: note,
+              })
+              .strict()
+              .parse(input);
+            const { excerpt, rewrite } = writer.confirm(scope, approval);
+            const claim = previous.claim.replace(excerpt, () => rewrite);
+            draft = draftSchema.parse({
+              claim,
+              body: previous.body.replace(previous.claim, () => claim),
+              proof,
+              check: verification,
+              verified: true,
+              reason: "Reviewed Ollama suggestion",
+              questions: previous.questions,
+              reviewed: false,
+              verdict: "Changes needed",
+            });
+          } else {
+            draft = request
+              .extend({ revision: z.int(), draft: draftSchema })
+              .strict()
+              .parse(input).draft;
+          }
           const item: Draft = {
             ...draft,
+            assisted:
+              op === "adopt"
+                ? "Ollama"
+                : active()
+                  ? previous.assisted
+                  : undefined,
             revision: revision + 1,
             recorded,
             leadVersion,
@@ -194,6 +245,38 @@ export async function openWriting(db: PGlite) {
             item,
           ]);
           drafts.unshift(item);
+        } else if (op === "preview" || op === "generate") {
+          const { selection } = request
+            .extend({ revision: z.int(), selection: z.unknown() })
+            .strict()
+            .parse(input);
+          if (op === "preview") {
+            preview = writer.preview(scope, previous.claim, selection);
+          } else {
+            const result = await writer.generate(
+              scope,
+              previous.claim,
+              selection,
+              async () => {
+                decision = await check();
+                return decision.assistance && active();
+              },
+            );
+            decision = await check();
+            if (!decision.assistance || !active())
+              error = "Preparation stopped. Recheck contact restrictions.";
+            else if (result.error) error = result.error;
+            else comparison = result.comparison;
+            await tx.query(
+              "INSERT INTO assistance_requests(lead,revision,route,result) VALUES($1,$2,$3,$4)",
+              [
+                id,
+                revision,
+                review.digest,
+                comparison ? "Ollama suggestion" : "No suggestion",
+              ],
+            );
+          }
         } else {
           request
             .extend({ revision: z.int(), share: z.literal(true) })
@@ -331,6 +414,9 @@ export async function openWriting(db: PGlite) {
           "Consider one check-in in the same thread only. Separate permission is required. Nothing was sent or scheduled.";
       }
       return {
+        localWriter: decision.assistance && writer.enabled,
+        preview,
+        comparison,
         decision,
         drafts,
         events,

@@ -6,6 +6,7 @@ import { manual } from "../server/leads.ts";
 import { dateAt, policySchema } from "../server/screen.ts";
 import type { Route } from "../server/contacts.ts";
 import { readOpportunity } from "../server/opportunity.ts";
+import { openOllama } from "../server/ollama.ts";
 const policy = policySchema.parse({ timeZone: "America/New_York" });
 const ctx = { dir: "", policy, settings: { connected: false }, blocks: [] };
 const checked = dateAt(policy.timeZone);
@@ -65,8 +66,12 @@ const review = {
   checked,
   actor: "Editor",
 };
-async function fixture(extra = {}, options = ctx) {
-  const db = await openStore([], []);
+async function fixture(
+  extra = {},
+  options = ctx,
+  writer?: ReturnType<typeof openOllama>,
+) {
+  const db = await openStore([], [], undefined, writer);
   await db.leads.add([
     manual({ company: "Maple", kind: "Invitation", url: source }, []),
   ]);
@@ -94,6 +99,222 @@ async function fixture(extra = {}, options = ctx) {
     db.writing(op, { ...key, ...data }, options);
   return { db, save, run, key, facts };
 }
+const localOnly = { cloud: { disabled: true } };
+const rewrite = "I checked a print proof.";
+const completion = (text: string) => ({
+  done: true,
+  done_reason: "stop",
+  response: JSON.stringify({ rewrite: text }),
+});
+test("local rewrite sends only a previewed passage once, checks approval and preserves assisted provenance", async () => {
+  const calls: { url: string; body?: string }[] = [];
+  const writer = openOllama("sample:small", async (url, signal, body) => {
+    assert.ok(signal instanceof AbortSignal);
+    calls.push({ url, body });
+    return body ? completion(rewrite) : localOnly;
+  });
+  const { db, run } = await fixture({}, ctx, writer);
+  try {
+    const saved = {
+      ...draft,
+      claim: "Studio note. " + claim,
+      body: "Studio note. " + claim,
+    };
+    await run("save", { revision: 0, draft: saved });
+    const preview = async () =>
+      (await run("preview", { revision: 1, selection: { excerpt: claim } }))
+        .preview!;
+    await assert.rejects(
+      run("preview", { revision: 1, selection: { excerpt: draft.proof } }),
+    );
+    const { token, body, destination } = await preview();
+    assert.equal(destination, "http://127.0.0.1:11434/api/generate");
+    assert.ok(body.includes(claim));
+    for (const secret of [
+      "Studio",
+      draft.proof,
+      draft.questions,
+      route.domain,
+      route.reference,
+      "Introductions welcome",
+    ])
+      assert.ok(!body.includes(secret));
+    const ask = (changes = {}) =>
+      run("generate", {
+        revision: 1,
+        selection: { excerpt: claim, token, consent: true, ...changes },
+      });
+    await assert.rejects(ask({ consent: false }));
+    await assert.rejects(
+      ask({ token: (await preview()).token, excerpt: "Studio note." }),
+    );
+    assert.deepEqual(calls, []);
+    const result = await ask();
+    assert.equal(result.drafts.length, 1);
+    assert.equal(result.comparison?.rewrite, rewrite);
+    await assert.rejects(ask());
+    assert.deepEqual(calls, [
+      { url: "http://127.0.0.1:11434/api/status", body: undefined },
+      { url: destination, body },
+    ]);
+    const adopt = (changes = {}, proof = "Print log") =>
+      run("adopt", {
+        revision: 1,
+        approval: { ...result.comparison, consent: true, ...changes },
+        proof,
+        check: "Rechecked sample",
+      });
+    await assert.rejects(adopt({ consent: false }));
+    await assert.rejects(adopt({}, ""));
+    const adopted = await adopt();
+    assert.equal(adopted.drafts[1].body, saved.body);
+    assert.equal(adopted.drafts[0].body, "Studio note. " + rewrite);
+    assert.equal(adopted.drafts[0].assisted, "Ollama");
+    assert.equal(adopted.drafts[0].reviewed, false);
+    await assert.rejects(run("packet", { revision: 2, share: true }));
+    const revised = await run("save", {
+      revision: 2,
+      draft: { ...draft, body: rewrite, claim: rewrite },
+    });
+    assert.equal(revised.drafts[0].assisted, "Ollama");
+    await assert.rejects(adopt());
+  } finally {
+    await db.close();
+  }
+});
+
+test("a changed answer or new restriction blocks adoption even with a valid original preview", async () => {
+  const writer = openOllama("sample", async (_url, _signal, body) =>
+    body ? completion(rewrite) : localOnly,
+  );
+  const { db, run } = await fixture({}, ctx, writer);
+  try {
+    await run("save", { revision: 0, draft });
+    const propose = async () => {
+      const preview = await run("preview", {
+        revision: 1,
+        selection: { excerpt: claim },
+      });
+      const generated = await run("generate", {
+        revision: 1,
+        selection: {
+          excerpt: claim,
+          token: preview.preview!.token,
+          consent: true,
+        },
+      });
+      return {
+        revision: 1,
+        approval: { ...generated.comparison!, consent: true },
+        proof: "Print log",
+        check: "Rechecked paper",
+      };
+    };
+    const altered = await propose();
+    altered.approval.rewrite = "I managed a whole team.";
+    await assert.rejects(run("adopt", altered));
+    const unchanged = await propose();
+    await run("event", { event: { ...response, type: "Opt-out" } });
+    const stopped = await run("adopt", unchanged);
+    assert.ok(stopped.error);
+    assert.equal(stopped.drafts.length, 1);
+    assert.equal(stopped.drafts[0].body, draft.body);
+  } finally {
+    await db.close();
+  }
+});
+
+test("missing provider, manual restrictions, opt-out and changed revisions never release a passage", async () => {
+  let calls = 0;
+  for (const mode of [undefined, "manual", "stop", "stale"]) {
+    const writer = openOllama(mode, async () => {
+      calls++;
+      return localOnly;
+    });
+    const { db, run, save } = await fixture({}, ctx, writer);
+    try {
+      await run("save", { revision: 0, draft });
+      const preview = () =>
+        run("preview", { revision: 1, selection: { excerpt: claim } });
+      if (!mode) {
+        assert.equal((await run("load")).localWriter, false);
+        await assert.rejects(preview());
+        continue;
+      }
+      const { token } = (await preview()).preview!;
+      const ask = (version = 1) =>
+        run("generate", {
+          revision: 1,
+          version,
+          selection: { excerpt: claim, token, consent: true },
+        });
+      if (mode === "manual") {
+        await save(1, "Unaided");
+        await assert.rejects(ask());
+        assert.ok((await ask(2)).error);
+        const res = await run("save", { version: 2, revision: 1, draft });
+        assert.equal(res.drafts[0].assisted, undefined);
+        assert.equal(res.decision.assistance, false);
+      } else if (mode === "stale") {
+        await run("save", { revision: 1, draft });
+        await assert.rejects(ask());
+      } else {
+        await run("event", { event: { ...response, type: "Opt-out" } });
+        assert.ok((await ask()).error);
+      }
+    } finally {
+      await db.close();
+    }
+  }
+  assert.equal(calls, 0);
+});
+
+test("local-only preflight, refusals, limits and unsupported claims fail safely without retries", async () => {
+  for (const model of [
+    "model:cloud",
+    "remote/host",
+    "model-cloud",
+    "https://example.org",
+  ])
+    assert.equal(openOllama(model).enabled, false);
+  for (const [status, response, pattern] of [
+    [{}, null, /disabled/],
+    [{ cloud: { disabled: false } }, null, /disabled/],
+    [localOnly, Error("Quota"), /usage limit/],
+    [localOnly, new DOMException("secret", "AbortError"), /timed out/],
+    [localOnly, Error("secret"), /unavailable/],
+    [localOnly, { done: true, response: "I refuse" }, /no usable/],
+    [localOnly, completion("I made 500 sales."), /no usable/],
+    [localOnly, completion("I made sales. I led a studio."), /no usable/],
+    [localOnly, completion("See https://sample.example."), /no usable/],
+    [localOnly, completion(""), /no usable/],
+  ] as const) {
+    let calls = 0;
+    const writer = openOllama("sample", async (_url, _signal, body) => {
+      calls++;
+      if (!body) return status;
+      if (response instanceof Error) throw response;
+      return response;
+    });
+    for (const excerpt of [
+      "Call 123",
+      "jobs@maple.example",
+      "https://example.org",
+    ])
+      assert.throws(() => writer.preview("scope", excerpt, { excerpt }));
+    const { token } = writer.preview("scope", claim, { excerpt: claim });
+    const res = await writer.generate(
+      "scope",
+      claim,
+      { excerpt: claim, token, consent: true },
+      async () => true,
+    );
+    assert.match(res.error!, pattern);
+    assert.equal(res.comparison, undefined);
+    assert.ok(!res.error!.includes("secret"));
+    assert.equal(calls, status === localOnly ? 2 : 1);
+  }
+});
 test("private manual revisions enforce evidence and writing rules and only release a minimal opt-in packet", async () => {
   const { db, save, run } = await fixture();
   try {

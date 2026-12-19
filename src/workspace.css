@@ -99,6 +99,30 @@
 .screen code {
   overflow-wrap: anywhere;
 }
+.local-writer code {
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+}
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 12px;
+}
+.comparison > div {
+  background: #eff4ed;
+  border-radius: 8px;
+  padding: 14px;
+}
+.comparison p {
+  margin-bottom: 0;
+}
+.career article .local-writer > p {
+  margin: 12px 0;
+}
+.local-writer [tabindex]:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 3px;
+}
 .split {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

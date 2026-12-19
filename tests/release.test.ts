@@ -115,6 +115,7 @@ test("static demo contains only expected assets and no private client or destina
     }
     if (!font && !notices.includes(file.name)) {
       const text = data.toString("utf8");
+      assert.doesNotMatch(text, /Ollama|Optional local rewrite|11434/i);
       assert.ok(!forbidden.test(text), path);
       for (const [url] of text.matchAll(/https?:\/\/[a-z0-9.-]+/gi))
         assert.ok(
