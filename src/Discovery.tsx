@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Discovery } from "../server/jobicy.ts";
 import { jobSearch, type Filters } from "./jobicy.ts";
 import { guides, professions, stageIdeas, workIdeas } from "./professions.ts";
@@ -30,15 +30,19 @@ export function JobSearch({
     tag: "",
   });
   const [choice, choose] = useState(profession);
+  const keywords = useRef<HTMLInputElement>(null);
   const guide = guides[choice];
   const h = state?.health;
+  // The first availability check reads local status only. Keep the local
+  // preview editable then, but freeze filters during an actual search.
+  const lockFilters = busy && !!h;
   const cooling = !!h && h.until > Date.now();
   return (
     <>
       <label>
         Profession for this search
         <select
-          disabled={busy}
+          disabled={lockFilters}
           value={choice}
           onChange={(e) => {
             if (filters.tag && filters.tag === guide.terms)
@@ -100,7 +104,7 @@ export function JobSearch({
               pattern="[a-z0-9,\-]+"
               placeholder="All industries"
               value={filters.industry}
-              disabled={busy}
+              disabled={lockFilters}
               onChange={(e) => set({ ...filters, industry: e.target.value })}
             />
           </label>
@@ -111,7 +115,7 @@ export function JobSearch({
               pattern="[a-z0-9,\-]+"
               placeholder="All regions"
               value={filters.geo}
-              disabled={busy}
+              disabled={lockFilters}
               onChange={(e) => set({ ...filters, geo: e.target.value })}
             />
           </label>
@@ -124,8 +128,11 @@ export function JobSearch({
             <p>{guide.terms}</p>
             <button
               type="button"
-              disabled={busy || filters.tag === guide.terms}
-              onClick={() => set({ ...filters, tag: guide.terms })}
+              disabled={lockFilters || filters.tag === guide.terms}
+              onClick={() => {
+                set({ ...filters, tag: guide.terms });
+                keywords.current?.focus();
+              }}
             >
               {filters.tag ? "Replace keywords" : "Use suggested keywords"}
             </button>
@@ -134,10 +141,11 @@ export function JobSearch({
         <label>
           Keywords
           <input
+            ref={keywords}
             maxLength={140}
             placeholder="Public titles or skills"
             value={filters.tag}
-            disabled={busy}
+            disabled={lockFilters}
             onChange={(e) => set({ ...filters, tag: e.target.value })}
           />
         </label>

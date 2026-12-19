@@ -946,6 +946,12 @@ for (const width of [1360, 390])
       const url = "http://127.0.0.1:4697";
       const sent: unknown[] = [],
         external: string[] = [];
+      // Hold the initial local availability response until the user has
+      // chosen keywords. The preview must not depend on provider readiness.
+      let release!: () => void;
+      const availability = new Promise<void>((resolve) => {
+        release = resolve;
+      });
       try {
         await page.route("**/*", async (route) => {
           const request = route.request();
@@ -955,6 +961,7 @@ for (const width of [1360, 390])
           }
           if (request.url() === url + "/api/workspace") {
             const { op, data } = request.postDataJSON();
+            if (op === "discover" && !data) await availability;
             if (op === "discover" && data) {
               sent.push(data);
               return route.fulfill({ status: 400 });
@@ -1014,7 +1021,16 @@ for (const width of [1360, 390])
         await expect(page.getByText(/portfolio site/)).toBeVisible();
         await expect(field("Industry")).toHaveValue("");
         await expect(field("Keywords")).toHaveValue("");
+        await expect(button("Check availability")).toBeDisabled();
+        await expect(button("Use suggested keywords")).toBeEnabled();
         await button("Use suggested keywords").press("Enter");
+        await expect(field("Keywords")).toBeFocused();
+        await expect(page.locator("code")).toContainText("graphic+designer");
+        expect(sent).toEqual([]);
+        release();
+        await expect(button("Search Jobicy")).toBeEnabled();
+        await expect(field("Keywords")).toBeFocused();
+        await expect(field("Keywords")).toHaveValue(/graphic designer/i);
         await expect(page.locator("code")).toContainText("graphic+designer");
         await fit();
         await page
@@ -1106,6 +1122,7 @@ for (const width of [1360, 390])
         expect(sent).toHaveLength(1);
         expect(external).toEqual([]);
       } finally {
+        release();
         await stop();
       }
     },
