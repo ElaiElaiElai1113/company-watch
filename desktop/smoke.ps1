@@ -1,0 +1,66 @@
+# Called from smoke.mjs only. Load the actual binaries in fresh STA processes.
+$ErrorActionPreference = 'Stop'
+if ((Get-Location).Path -ne $env:PILOT_DIR -or (Split-Path -Leaf $env:PILOT_DIR) -notlike 'cw-test-*') {
+    throw 'Disposable directory required'
+}
+$app = Join-Path $env:PILOT_DIR 'App'
+$link = Join-Path $env:PILOT_DIR 'Test.lnk'
+if ($env:PILOT_ACTION -in 'install','remove') {
+    [Reflection.Assembly]::LoadFrom($env:PILOT_SETUP) | Out-Null
+    [Setup]::Change($app, $link, ($env:PILOT_ACTION -eq 'remove'))
+    return
+}
+
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.Application]::EnableVisualStyles()
+[Reflection.Assembly]::LoadFrom((Join-Path $app CompanyWatch.exe)) | Out-Null
+$env:Path = "$env:SystemRoot\System32"
+$env:WATCH_OLLAMA_MODEL = ''
+$window = [Launcher]::new((Join-Path $env:PILOT_DIR 'Test data'), $false)
+$window.ShowInTaskbar = $false
+$window.Opacity = 0
+$window.Show()
+$controls = $window.Controls
+function Wait-ForWindow([scriptblock]$ready) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        [Windows.Forms.Application]::DoEvents()
+        if ($timer.Elapsed.TotalSeconds -gt 40) { throw $controls['status'].Text }
+        Start-Sleep -Milliseconds 30
+    } until (& $ready)
+}
+try {
+    if ($env:PILOT_ACTION -in 'serve', 'close') {
+        $controls['start'].PerformClick()
+        Wait-ForWindow { $controls['stop'].Enabled -or $controls['start'].Enabled }
+        if ($controls['status'].Text -notmatch '(http://127\.0\.0\.1:\d+)') {
+            throw $controls['status'].Text
+        }
+        $url = $Matches[1]
+        if (!$controls['copy'].Enabled -or $controls['backup'].Enabled) { throw 'Control state' }
+        $image = [Drawing.Bitmap]::new($window.Width, $window.Height)
+        $window.DrawToBitmap($image, [Drawing.Rectangle]::new(0, 0, $window.Width, $window.Height))
+        $image.Save($env:PILOT_IMAGE, [Drawing.Imaging.ImageFormat]::Png)
+        $image.Dispose()
+        [IO.File]::WriteAllText((Join-Path $env:PILOT_DIR 'ready'), $url)
+        Wait-ForWindow { Test-Path -LiteralPath done }
+        if ($env:PILOT_ACTION -eq 'close') {
+            $window.Close()
+            Wait-ForWindow { !$window.Visible }
+            Write-Output 'Stopped'
+            return
+        }
+        $controls['stop'].PerformClick()
+    } else {
+        $copies = [IO.Directory]::CreateDirectory((Join-Path $env:PILOT_DIR 'Copies'))
+        $window.Run($env:PILOT_ACTION, $env:PILOT_FROM, $copies.FullName)
+    }
+    Wait-ForWindow { $controls['choose'].Enabled }
+    Write-Output $controls['status'].Text
+} finally {
+    if ($window.Visible) {
+        $window.Close()
+        Wait-ForWindow { !$window.Visible }
+    }
+    $window.Dispose()
+}

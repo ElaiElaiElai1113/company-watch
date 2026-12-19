@@ -4,7 +4,7 @@ Find employers, check whether they welcome introductions and draft an inquiry. K
 
 **[Try the fictional feed demo](https://company-watch-blush.vercel.app/)** · [Run guided practice from source](#one-minute-practice) · [Start a private workspace](#start-an-employer-list)
 
-The hosted link covers the original feed walkthrough. The two stories below are included in this source build. There is no desktop installer in this version.
+The hosted link covers the original feed walkthrough. The two stories below are included in this source build. A [Windows x64 desktop pilot](docs/windows.md) can also be built locally. There is no public binary release.
 
 ![A job board and a careers page describe one Fernwick Transit opening. A later update confirms Finland and a scanner test illustrates the required experience.](docs/demo.png)
 

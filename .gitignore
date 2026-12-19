@@ -1,6 +1,7 @@
 node_modules/
 dist/
 local-dist/
+windows-build/
 .env*
 *.local.*
 .watch/

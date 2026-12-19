@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
+import { promisify } from "node:util";
+import { chromium } from "@playwright/test";
+
+const dir = mkdtempSync(join(tmpdir(), "cw-test-"));
+const app = join(dir, "App");
+const home = join(dir, "Test data", "Workspace");
+const copies = join(dir, "Copies");
+const out = resolve("windows-build");
+const setup = join(out, "CompanyWatchSetup.exe");
+const command = readFileSync("desktop/smoke.ps1", "utf8");
+const run = async (action, source = "") =>
+  (
+    await promisify(execFile)(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Sta", "-Command", command],
+      {
+        cwd: dir,
+        windowsHide: true,
+        timeout: 100000,
+        env: {
+          ...process.env,
+          PILOT_SETUP: setup,
+          PILOT_DIR: dir,
+          PILOT_ACTION: action,
+          PILOT_FROM: source,
+          PILOT_IMAGE: join(out, "launcher.png"),
+        },
+      },
+    )
+  ).stdout;
+const hash = (name) =>
+  createHash("sha256").update(readFileSync(name)).digest("hex");
+const code = (path) => hash(join(path, "private-session.txt"));
+const ready = join(dir, "ready"),
+  done = join(dir, "done");
+let browser;
+async function serve(first) {
+  const session = run(first ? "serve" : "close");
+  try {
+    while (!existsSync(ready))
+      await Promise.race([
+        pause(100),
+        session.then(() => assert.fail("Early stop")),
+      ]);
+    const url = readFileSync(ready, "utf8");
+    assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/);
+    const page = await browser.newPage();
+    page.setDefaultTimeout(6000);
+    const external = [];
+    await page.route("**/*", (route) => {
+      if (
+        route
+          .request()
+          .url()
+          .startsWith(url + "/")
+      )
+        return route.continue();
+      external.push(route.request().url());
+      return route.abort();
+    });
+    await page.goto(url);
+    if (first) {
+      await page
+        .getByRole("button", { name: "Add your first company" })
+        .waitFor();
+      await page
+        .getByRole("button", { name: "Add company", exact: true })
+        .press("Enter");
+      await page.getByLabel("Company name").fill("Fictional Transit");
+      await page.getByLabel("Public page").fill("https://transit.example");
+      await page.getByRole("button", { name: "Save company" }).click();
+      assert.match(await run("backup", home), /Workspace busy/);
+      assert.match(await run("--desktop", home), /Workspace busy/);
+    }
+    await page
+      .getByText("Fictional Transit", { exact: true })
+      .first()
+      .waitFor();
+    assert.deepEqual(external, []);
+    await page.close();
+  } finally {
+    writeFileSync(done, "");
+    assert.match(await session, /Stopped/);
+    rmSync(done);
+    rmSync(ready);
+  }
+  assert.ok(!existsSync(home + ".lock"));
+}
+try {
+  const manifest = JSON.parse(readFileSync(join(out, "manifest.json")));
+  assert.equal(hash(setup), manifest.sha256);
+  await run("install");
+  assert.ok(existsSync(join(dir, "Test.lnk")));
+  for (const [file, expected] of manifest.files)
+    assert.equal(hash(join(app, file)), expected);
+  console.log(
+    "Installed in temporary folder, verified shortcut and",
+    manifest.files.length,
+    "payload digests.",
+  );
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN });
+  await serve(true);
+  const before = code(home);
+  console.log(
+    "Launcher, offline Chromium entry, busy launch and backup refusals, clean stop passed.",
+  );
+  assert.match(await run("backup", home), /Backup created/);
+  assert.match(await run("--desktop", copies), /Missing config.json/);
+  assert.ok(!existsSync(join(copies, "config.json")));
+  const backup = join(
+    copies,
+    readdirSync(copies).find((name) => name.startsWith("Backup ")),
+  );
+  assert.ok(!existsSync(join(backup, "Workspace", "private-session.txt")));
+  renameSync(app, app + ".previous");
+  await run("install");
+  await serve(false);
+  assert.notEqual(code(home), before);
+  console.log(
+    "Missing config guard, interrupted upgrade recovery, restart, session rotation and window close passed.",
+  );
+  assert.match(await run("restore", backup), /Restored to a new folder/);
+  const copy = join(
+    copies,
+    readdirSync(copies).find((name) => name.startsWith("Restored ")),
+  );
+  assert.notEqual(copy, home);
+  assert.ok(!existsSync(join(copy, "private-session.txt")));
+  writeFileSync(join(dir, "Test data", "last-folder.txt"), copy);
+  await serve(false);
+  assert.notEqual(code(home), code(copy));
+  assert.ok(!existsSync(copy + ".lock"));
+  const extra = join(app, "unexpected.txt");
+  writeFileSync(extra, "keep");
+  await assert.rejects(run("remove"), /extra file/);
+  assert.equal(readFileSync(extra, "utf8"), "keep");
+  rmSync(extra);
+  await run("remove");
+  assert.ok(!existsSync(app) && !existsSync(join(dir, "Test.lnk")));
+  for (const path of [home, copy, join(backup, "Workspace")])
+    assert.ok(existsSync(join(path, "pg", "PG_VERSION")));
+  console.log(
+    "Restore into new home, retained record, safe removal refusal and uninstall keeping all data passed.",
+  );
+} finally {
+  await browser?.close();
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+}

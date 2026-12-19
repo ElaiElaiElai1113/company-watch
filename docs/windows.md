@@ -1,0 +1,37 @@
+# Company Watch on Windows
+
+This unsigned pilot targets one account on a Windows x64 computer with .NET Framework 4.8, Windows Script Host and a default browser. It includes Node.js, the local server and the browser app. No terminal, separate Node installation, administrator rights, account or AI key are needed to use it. Use only a setup file made from trusted source. There is no public download.
+
+## First use
+
+1. Open `CompanyWatchSetup.exe` and confirm installation. Keep that file to repair or remove the app. Open **Company Watch** from Start.
+2. Use the default empty workspace or **Choose folder** for a different empty folder or an existing Company Watch home containing `config.json`. Choose a private local drive outside the installation. Stop any other app using that folder. Back up existing data before opening with a newer version.
+3. Choose **Start workspace**. Leave the window open. Your browser opens a local address. Use **Open browser** to return to it. Try **Practice with a sample** or **Add company**. Enter a fictional employer and an HTTPS address such as `https://transit.example` to test without visiting the page.
+4. For profile or writing access, choose **Copy session code** in the desktop window. Paste only into this session. The code also lives in `private-session.txt` and changes at every start. A clipboard manager may retain it. Clear it when finished.
+5. Save your work and choose **Stop workspace** or close the desktop window. Closing only the browser leaves the server running. Close stale tabs. The next launch remembers the last successfully opened folder.
+
+Files are unencrypted. Use a trusted account. Manual entry works offline. Opening external links, checking feeds and searching for jobs use the network. [Review privacy and optional integrations](../README.md#start-an-employer-list) before connecting. No scheduled tasks or automatic checks are installed.
+
+## Back up, recover and remove
+
+- Stop the workspace. Choose **Back up** and select a separate destination. Keep the entire generated `Backup …` folder secure. It contains a copy of the stopped workspace, including private history and settings, excluding the temporary session code. Keep linked external files separately.
+- Choose **Restore backup**, select that `Backup …` folder, then a destination. The launcher selects a new `Restored …` folder. Start it and check your records. Original folders stay intact. A manually copied complete workspace can also be opened via **Choose folder**.
+- If a workspace is busy, close the other copy and retry. After an interruption wait 30 seconds. If configuration is missing, locate the original or restore a backup. Avoid creating an empty configuration over older records. For a failed copy check free space, permissions and links within the workspace. A folder named `.watch-partial-…` is incomplete.
+- Close Company Watch and reopen setup. Choose **Yes** for update or repair. After an interrupted update, run setup again. Choose **No** then confirm to remove the app and Start menu shortcut. This always keeps personal files. A separate manual deletion of private folders is needed if you want to erase them. Verify backups first.
+- Application files live under `%LOCALAPPDATA%\Programs\Company Watch`. The default workspace is `%LOCALAPPDATA%\Company Watch\Workspace`. Its parent holds the last used folder path. Keep your data out of the program directory. Setup refuses to clean unexpected files.
+
+## Maintainer build and checks
+
+Use a clean Windows x64 source checkout with the locked npm dependencies, Node 24 x64 with its adjacent LICENSE file, and the .NET Framework compiler in Framework64. The build runs locally. Install dependencies and provision Playwright Chromium beforehand. Set `CHROMIUM_BIN` if using a preinstalled headless shell.
+
+```powershell
+npm ci
+npm run package:windows
+npm run smoke:windows
+```
+
+The ignored `windows-build` directory contains the setup executable, a build-specific SHA-256 manifest and a launcher screenshot after smoke. Keep these private. Each build can have different executable timestamps, IDs and hashes. Verify each installer against its own manifest. Build from a trusted, clean dependency tree. The packaging script explicitly lists runtime modules and asset families, avoiding local workspaces, tests, development tools and optional database extensions.
+
+The smoke test loads the installer and launcher assemblies in disposable processes, redirects the installation, shortcut and all data to temporary folders, and disables automatic browser opening. It exercises the launcher controls with a system-only PATH, checks installed hashes and uses Playwright to save and reopen a fictional record with external requests blocked. It also checks busy refusals, a stopped backup, an interrupted same-version replacement, restoration and removal. It leaves normal user folders alone.
+
+Before distribution, independently verify the Node build and dependency notices (including the separate ISC notice for saxes), review signing, and test the actual setup dialogs, Start shortcut, folder pickers, clipboard and default browser on a clean standard-user machine. Test upgrade between released versions and rollback with a matching backup. The automated smoke alone does not certify those environments.

@@ -318,6 +318,9 @@ export function Writing({
     <details
       className="writing"
       onToggle={(e) => {
+        // Nested panels also emit toggle. Reloading here can interrupt their
+        // first keyboard action and replace the active preview.
+        if (e.target !== e.currentTarget) return;
         if (e.currentTarget.open && code.current && !pending && !dirty)
           void run("load");
       }}

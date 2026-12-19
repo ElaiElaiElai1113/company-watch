@@ -95,9 +95,10 @@ async function close() {
   await db.close();
   await release();
 }
-const port = Number(process.env.PORT || 4317);
-const host = "127.0.0.1:" + port;
-const origin = "http://" + host;
+const desktop = process.argv.includes("--desktop");
+const port = desktop ? 0 : Number(process.env.PORT || 4317);
+let host = "127.0.0.1:" + port;
+let origin = "http://" + host;
 const mime: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -309,10 +310,18 @@ if (process.argv.includes("--check")) {
       fail(500);
     }
   });
-  server.listen(port, "127.0.0.1", () =>
-    console.log("Private workspace at", origin),
-  );
   const stop = () => server.close(() => void close());
+  server.listen(port, "127.0.0.1", () => {
+    if (desktop) {
+      const address = server.address();
+      if (!address || typeof address === "string") throw Error("No port");
+      host = "127.0.0.1:" + address.port;
+      origin = "http://" + host;
+      // Only the parent launcher owns this pipe. Its exit also closes stdin.
+      process.stdin.once("end", stop).resume();
+    }
+    console.log("Private workspace at", origin);
+  });
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
 }

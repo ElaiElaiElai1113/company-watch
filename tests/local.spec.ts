@@ -296,6 +296,7 @@ for (const width of [1360, 390])
       const button = (name: string) =>
         page.getByRole("button", { name, exact: true });
       const fill = (name: string, v: string) => page.getByLabel(name).fill(v);
+      await expect(button("Add your first company")).toBeVisible();
       await button("Add company").press("Enter");
       await fill("Company name", "Maple");
       await fill("Public page", "https://maple.example/jobs");
@@ -394,12 +395,19 @@ for (const width of [1360, 390])
         await readFile(await (await download).path(), "utf8"),
       );
       expect(packet.excerpt).toBe(claim);
+      const rewrites: string[] = [];
+      page.on("request", (req) => {
+        if (req.url() !== url + "/api/workspace" || !req.postData()) return;
+        const body = req.postDataJSON();
+        if (body.op === "writing") rewrites.push(body.data.operation);
+      });
       await page.getByText("Optional local rewrite").press("Enter");
       await fill("Exact passage to rewrite", claim);
       for (const pattern of [/no usable sentence/, /usage limit/, null]) {
         await button("Preview request").press("Enter");
         const payload = page.locator(".local-writer code");
         await expect(payload).toContainText(claim);
+        expect(rewrites[0]).toBe("preview");
         await expect(payload).not.toContainText("Maple");
         const consent = page.getByLabel("I removed private");
         await expect(consent).not.toBeChecked();

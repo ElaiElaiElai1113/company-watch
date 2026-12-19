@@ -12,6 +12,8 @@
     "demo": "vite preview --host 127.0.0.1",
     "start": "node server/start.ts",
     "check": "node server/start.ts --check",
+    "package:windows": "npm run build && node desktop/package.mjs",
+    "smoke:windows": "node desktop/smoke.mjs",
     "test": "node --test tests/*.test.ts",
     "test:e2e": "playwright test"
   },
