@@ -27,7 +27,6 @@ import {
   type Change,
   type Review,
 } from "./model.ts";
-const demo = import.meta.env.MODE !== "workspace";
 const tabs = { inbox: "Inbox", saved: "Saved", dismissed: "Dismissed" };
 const date = (s: string | null) =>
   s
@@ -49,7 +48,7 @@ async function api(path: string): Promise<State> {
   if (!res.ok) throw Error();
   return res.json();
 }
-function exportBrief(c: Change, data: State) {
+function exportBrief(c: Change, data: State, demo: boolean) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify({ ...brief(c, data.projects), demo }, null, 2)], {
@@ -61,7 +60,8 @@ function exportBrief(c: Change, data: State) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-function App() {
+function App({ sample = false }: { sample?: boolean }) {
+  const demo = import.meta.env.MODE !== "workspace" || sample;
   const [data, set] = useState<State>(
     demo ? start : { changes: [], projects: [], health: [] },
   );
@@ -404,7 +404,7 @@ function App() {
                   {tab === "saved" && (
                     <button
                       className="primary"
-                      onClick={() => exportBrief(c, data)}
+                      onClick={() => exportBrief(c, data, demo)}
                     >
                       <Download />
                       Export brief
@@ -426,6 +426,11 @@ function App() {
 const root = createRoot(document.getElementById("root")!);
 if (import.meta.env.MODE === "workspace") {
   import("./workspace.tsx").then(({ Workspace }) =>
-    root.render(<Workspace feeds={<App />} />),
+    root.render(
+      <Workspace
+        feeds={<App />}
+        practice={<Practice feeds={<App sample />} />}
+      />,
+    ),
   );
 } else root.render(<Practice feeds={<App />} />);

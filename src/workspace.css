@@ -191,3 +191,46 @@
   position: sticky;
   bottom: 12px;
 }
+.setup form {
+  margin: 0;
+}
+.setup fieldset,
+.setup .suggestion {
+  gap: 16px;
+}
+.setup .criterion,
+.setup .suggestion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.setup .suggestion {
+  background: #f0f3e9;
+  padding: 14px;
+  border-radius: 10px;
+  margin-block: 12px;
+}
+.setup details p {
+  margin-block: 10px;
+}
+.setup .actions {
+  margin-top: 8px;
+}
+.setup :is(label, details, legend) {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (min-width: 600px) {
+  .setup .criterion {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 599px) {
+  .setup .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setup .criterion {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--rule);
+  }
+}

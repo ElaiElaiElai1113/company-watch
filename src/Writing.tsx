@@ -271,8 +271,10 @@ export function Writing({
                 {r.writing !== "Unaided" && (
                   <p>
                     What work are you looking for? Why this team? Describe one
-                    thing you did and how you checked it. What could they answer
-                    in one reply?
+                    thing you did and how you checked it. If no sample is
+                    required, you can instead ask a specific question about
+                    the invitation and cite the published wording in your
+                    private proof notes. What could they answer in one reply?
                   </p>
                 )}
                 <form

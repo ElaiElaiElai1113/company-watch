@@ -1,5 +1,5 @@
 import { contactsSchema } from "./contacts.ts";
-import { policySchema, receipts } from "./screen.ts";
+import { policySchema, receipts, configured, effective } from "./screen.ts";
 import { action } from "./leads.ts";
 import { randomUUID } from "node:crypto";
 import { readFile, mkdir, readdir, writeFile, rename } from "node:fs/promises";
@@ -56,6 +56,16 @@ const { sources, projects } = config.data;
 const db = await openStore(sources, projects, join(dir, "pg"));
 await db.leads.protect(!!config.data.screening.gate);
 const policy = config.data.screening;
+// Keep the profile snapshot stable from screening through each protected write.
+let prior = Promise.resolve();
+async function serialize<T>(job: () => Promise<T>) {
+  const result = prior.then(job);
+  prior = result.then(
+    () => {},
+    () => {},
+  );
+  return result;
+}
 const checker = config.data.contacts.checker ?? policy.gate;
 const settings = {
   checker,
@@ -78,6 +88,7 @@ const origin = "http://" + host;
 const mime: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
+  ".mjs": "text/javascript",
   ".css": "text/css",
   ".woff2": "font/woff2",
   ".svg": "image/svg+xml",
@@ -118,7 +129,7 @@ if (process.argv.includes("--check")) {
     try {
       if (
         req.method === "GET" &&
-        (path === "/" || /^\/assets\/[\w.-]+\.(js|css|woff2|svg)$/.test(path))
+        (path === "/" || /^\/assets\/[\w.-]+\.(m?js|css|woff2|svg)$/.test(path))
       ) {
         const name = path === "/" ? "index.html" : path.slice(1);
         let body = await readFile(join("local-dist", name));
@@ -187,35 +198,65 @@ if (process.argv.includes("--check")) {
               return;
             }
           }
-          if (body?.op === "contacts" || body?.op === "writing") {
-            if (req.headers.origin !== origin) return fail(403);
-            if (
-              (settings.connected || body.op === "writing") &&
-              req.headers["x-private-session"] !== privateSecret
-            )
-              return fail(401);
+          await serialize(async () => {
+            const unlocked =
+              req.headers.origin === origin &&
+              req.headers["x-private-session"] === privateSecret;
             if ((await readFile(join(dir, "config.json"), "utf8")) !== raw)
               return fail(409);
-            const { operation, ...data } = body.data;
-            const result = await (
-              body.op === "writing" ? db.writing : db.contacts.action
-            )(operation, data, {
-              dir,
-              policy,
-              settings,
-              blocks: config.data!.paused.map((s) => s.toLowerCase()),
-            });
-            res.end(JSON.stringify(result));
-            return;
-          }
-          const result = await action(
-            db.leads,
-            body,
-            config.data!.paused.map((s) => s.toLowerCase()),
-            config.data!.screening,
-            config.data!.screening.gate ? await receipts(dir) : [],
-          );
-          res.end(JSON.stringify(result));
+            if (body?.op === "profile") {
+              if (req.headers.origin !== origin) return fail(403);
+              if (!unlocked) return fail(401);
+              const result =
+                body.data === undefined
+                  ? await db.profile.load()
+                  : await db.profile.save(body.data, configured(policy));
+              res.end(JSON.stringify(result));
+              return;
+            }
+            const saved = await db.profile.load();
+            const active = effective(policy, saved);
+            if (body?.op === "contacts" || body?.op === "writing") {
+              if (req.headers.origin !== origin) return fail(403);
+              if (
+                (settings.connected || body.op === "writing") &&
+                req.headers["x-private-session"] !== privateSecret
+              )
+                return fail(401);
+              const { operation, ...data } = body.data;
+              const result = await (
+                body.op === "writing" ? db.writing : db.contacts.action
+              )(operation, data, {
+                dir,
+                policy: active,
+                settings,
+                blocks: config.data!.paused.map((s) => s.toLowerCase()),
+              });
+              res.end(JSON.stringify(result));
+              return;
+            }
+            if (body?.op === "review" && active.guided && !unlocked)
+              return fail(401);
+            const result = await action(
+              db.leads,
+              body,
+              config.data!.paused.map((s) => s.toLowerCase()),
+              active,
+              config.data!.screening.gate ? await receipts(dir) : [],
+            );
+            res.end(
+              JSON.stringify(
+                "policy" in result
+                  ? {
+                      ...result,
+                      policy: unlocked ? active : policy,
+                      profileRevision: saved.revision,
+                      hasProfile: !!saved.version,
+                    }
+                  : result,
+              ),
+            );
+          });
         } catch (e) {
           return fail(
             e instanceof Error && e.message === "Conflict" ? 409 : 400,

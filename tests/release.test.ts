@@ -80,7 +80,7 @@ const notices = ["Lucide", "Manrope", "React", "Source-Serif"].map(
   (name) => name + "-LICENSE.txt",
 );
 const forbidden =
-  /\/api\/|X-Watch-Action|X-Workspace|private-session|WATCH_HOME|gate-results|route-results|contact-history|local-dist|jobicy|mailto:|[\w.-]+@[\w.-]+\.\w+|[A-Z]:[\\/]Users|\/home\/|BEGIN [^\n]*PRIVATE KEY/i;
+  /\/api\/|X-Watch-Action|X-Workspace|private-session|WATCH_HOME|gate-results|route-results|contact-history|local-dist|jobicy|pdf\.worker|Unlock profile|Résumé file|mailto:|[\w.-]+@[\w.-]+\.\w+|[A-Z]:[\\/]Users|\/home\/|BEGIN [^\n]*PRIVATE KEY/i;
 
 test("static demo contains only expected assets and no private client or destinations", async () => {
   const files = await readdir("dist", { recursive: true, withFileTypes: true });

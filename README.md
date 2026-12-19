@@ -40,6 +40,14 @@ An empty home starts without feeds. To preview a local UTF-8 JSON report (under 
 
 Add an optional `paused` array of lowercase provider names or domains to config.json to skip them at import. Keep the app private. Shut it down before backing up the entire home. To roll back, stop the app, preserve the newer home separately and restore a complete backup with its corresponding version. A missing configuration in an existing home stops startup to avoid losing state.
 
+## Set up a local profile
+
+Use **Practice with a sample** to try fictional cases in memory, or choose **Start my search** in an empty list. **My profile** is available at any time. Existing workspaces open directly. The source build uses the home selected at startup. To switch folders, stop the server and follow [the workspace instructions](#use-your-own-feeds).
+
+Enter the current code in `private-session.txt` to open the profile. Reload to lock it again. You can skip setup, skip the résumé or save just your preferences. Until you review the employer’s evidence, listings stay in research. Required preferences add eligibility checks. A known mismatch excludes and an unknown match holds. Preferred matches order qualified jobs before manual fit scores. Undecided criteria have no weight. Your time zone sets the review day. A configured pay floor or private gate locks pay settings and the review zone. After changing search preferences, check the evidence again. Older evidence remains in review history.
+
+For work examples, enter your own task, action and result by hand or choose a UTF-8 text file or text-based PDF. PDF.js runs locally in a worker. Use files up to 2 MB, ten pages and 60,000 characters. A PDF has an eight-second processing limit. Scans, passwords and unsupported files need manual entry. Review each suggested line against the original, edit it and confirm only your own actions. Only saved fields enter the workspace. Source files and unconfirmed suggestions are never uploaded or saved. Review examples under **Review evidence**. Check accuracy and sharing permission separately before quoting anything. Remove unwanted examples and save again. This leaves earlier drafts, evidence and backups intact.
+
 ## Find remote jobs locally
 
 Choose **Find jobs**, edit the filters and inspect the public query. **Search Jobicy** sends it to the [Jobicy public jobs API](https://jobicy.com/jobs-rss-feed). Avoid personal information. The API covers recent remote listings and may miss employers or regions. Follow each original Jobicy link to verify availability. Only selected references enter research. They grant no approval to apply.
@@ -50,7 +58,7 @@ A changed listing slug with the same Jobicy ID is treated as already saved. Sear
 
 ## Check evidence before ranking
 
-On a vacancy or invitation, expand **Review evidence**. Record the original URL and short evidence for the role, date, location, requirements and pay. Only enter a base amount after verifying that it is guaranteed. For non-hourly rates enter confirmed paid hours per week. Foreign rates require today's dated source and units of the source currency per unit of the workspace currency. Only qualified jobs with evidence for a fit score enter the ranked list. Scores use the weighted values printed on each decision. Same-employer groups stay together. An invitation never qualifies as a job. Exploratory means eligibility or pay is on hold. No decision grants contact permission.
+On a vacancy or invitation, expand **Review evidence**. Record the original URL and short evidence for the role, date, location, requirements and pay. Only enter a base amount after verifying that it is guaranteed. Comparisons use 52 weeks or 12 months per year. Enter confirmed paid hours per week to compare hourly and non-hourly rates. Foreign rates require today's dated source and units of the source currency per unit of the workspace currency. Manual scores require fit evidence and use the weighted values printed on each decision. Same-employer groups stay together. An invitation never qualifies as a job. Exploratory means eligibility or pay is on hold. No decision grants contact permission.
 
 Use [local contact review and writing](docs/contact-review.md) to verify the destination, save unsent versions and record confirmed outcomes. This workflow never sends or schedules messages.
 

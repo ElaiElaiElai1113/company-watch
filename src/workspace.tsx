@@ -18,8 +18,16 @@ import type { Lead, Preview } from "../server/leads.ts";
 import "./workspace.css";
 type Report = Preview & { existing: boolean[] };
 import { Screening } from "./Screening.tsx";
+import { Setup } from "./Setup.tsx";
+import type { SavedProfile } from "../server/profile.ts";
 import type { Policy } from "../server/screen.ts";
-type Result = { items: Lead[]; added: number; policy: Policy };
+type Result = {
+  items: Lead[];
+  added: number;
+  policy: Policy;
+  profileRevision: number;
+  hasProfile: boolean;
+};
 export async function request<T = Result>(
   op: string,
   data?: unknown,
@@ -42,32 +50,62 @@ export async function request<T = Result>(
     throw Error(
       response.status === 409
         ? "Another edit was saved. Copy your changes and reload."
-        : op === "discover" && response.status === 400
-          ? "Check the filters. Use lowercase industry and region slugs, and public keywords of two or more characters."
-          : op === "contacts" && response.status === 400
-            ? "Check dates, aliases, domain and published destination. Use HTTPS for official links."
-            : response.status === 400
-              ? "Check the report, dates and public HTTPS links. Paused sources cannot be added."
-              : "Workspace unavailable. Check the server and try again.",
+        : op === "profile" && response.status === 400
+          ? "Check the time zone, currency, minimum and public HTTPS links. Keep each field on one line."
+          : op === "discover" && response.status === 400
+            ? "Check the filters. Use lowercase industry and region slugs, and public keywords of two or more characters."
+            : op === "contacts" && response.status === 400
+              ? "Check dates, aliases, domain and published destination. Use HTTPS for official links."
+              : response.status === 400
+                ? "Check the report, dates and public HTTPS links. Paused sources cannot be added."
+                : "Workspace unavailable. Check the server and try again.",
     );
   return response.json();
 }
 const when = (v?: string | null) => v?.slice(0, 10) || "Undated";
-function Starter({ open }: { open: (v: string) => void }) {
+function Starter({
+  open,
+  known,
+}: {
+  open: (v: string) => void;
+  known: boolean;
+}) {
   return (
     <div className="starter">
       <div>
         <div className="eyebrow">
           <NotebookPen /> First steps
         </div>
-        <h2>Start with one company.</h2>
+        <h2>
+          {known
+            ? "Find your first employer."
+            : "Where would you like to start?"}
+        </h2>
         <p>
-          Save a public page, then check whether the team welcomes applications.
-          You can return to your notes any time.
+          {known
+            ? "Your profile is saved. Add a company or use Find jobs to preview a public search."
+            : "Try a fictional case or set your own search preferences. Skip setup any time and save a company directly."}
         </p>
-        <button className="primary" onClick={() => open("add")}>
-          Add your first company <ArrowRight />
-        </button>
+        <div className="actions">
+          <button
+            className={known ? "" : "primary"}
+            onClick={() => open("profile")}
+          >
+            {known ? "Resume setup" : "Start my search"} <ArrowRight />
+          </button>
+          <button onClick={() => open("practice")}>
+            Practice with a sample
+          </button>
+          <button onClick={() => open("existing")}>
+            Open existing workspace
+          </button>
+          <button
+            className={known ? "primary" : ""}
+            onClick={() => open("add")}
+          >
+            Add your first company <ArrowRight />
+          </button>
+        </div>
       </div>
       <ol>
         {[
@@ -81,7 +119,13 @@ function Starter({ open }: { open: (v: string) => void }) {
     </div>
   );
 }
-export function Workspace({ feeds }: { feeds: ReactNode }) {
+export function Workspace({
+  feeds,
+  practice,
+}: {
+  feeds: ReactNode;
+  practice: ReactNode;
+}) {
   const [items, set] = useState<Lead[]>([]),
     [panel, open] = useState(""),
     [active, select] = useState(""),
@@ -96,6 +140,16 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
   const [discovery, health] = useState<Discovery>();
   const [group, confirmGroup] = useState(false);
   const [policy, configure] = useState<Policy>();
+  const [hasProfile, exists] = useState(false),
+    [profileRevision, revision] = useState(0),
+    [saved, remember] = useState<SavedProfile>();
+  const session = useRef("");
+  function accept(data: Result) {
+    set(data.items);
+    configure(data.policy);
+    exists(data.hasProfile);
+    revision(data.profileRevision);
+  }
   const source = useRef<unknown>(null);
   const area = useRef<HTMLHeadingElement>(null);
   async function run(job: () => Promise<void>) {
@@ -118,9 +172,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
   }
   function reload() {
     void run(async () => {
-      const data = await request("list");
-      set(data.items);
-      configure(data.policy);
+      accept(await request("list", undefined, [], false, session.current));
       ready(true);
     });
   }
@@ -159,13 +211,13 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
       confirmGroup(false);
       // Existing imports may now have a provider deadline, even if the
       // user never selects a new listing.
-      set((await request("list")).items);
+      accept(await request("list", undefined, [], false, session.current));
     });
   }
   function save(op: string, data: unknown) {
     void run(async () => {
-      const result = await request(op, data, selected, group);
-      set(result.items);
+      const result = await request(op, data, selected, group, session.current);
+      accept(result);
       if (op === "review") {
         select((data as Lead).id);
         say("Review saved. Check the decision below.");
@@ -204,7 +256,9 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
         .includes(search.toLowerCase()),
   );
   filtered.sort(
-    (a, b) => (b.decision?.score ?? -1) - (a.decision?.score ?? -1),
+    (a, b) =>
+      (b.decision?.preferred ?? -1) - (a.decision?.preferred ?? -1) ||
+      (b.decision?.score ?? -1) - (a.decision?.score ?? -1),
   );
   const groups = new Map<string, Lead[]>();
   for (const e of filtered)
@@ -212,6 +266,15 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
   const current = filtered.find((e) => e.id === active) ?? filtered[0];
   const toolbar = (
     <div className="actions">
+      <button disabled={busy} onClick={() => navigate("profile")}>
+        <NotebookPen />
+        My profile
+      </button>
+      {items.length > 0 && (
+        <button disabled={busy} onClick={() => navigate("practice")}>
+          Practice with a sample
+        </button>
+      )}
       <button
         disabled={busy}
         onClick={() => {
@@ -234,6 +297,16 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
       </button>
     </div>
   );
+  if (panel === "practice")
+    return (
+      <>
+        <button className="feedreturn" onClick={() => navigate("")}>
+          <ArrowLeft />
+          Return to private workspace
+        </button>
+        {practice}
+      </>
+    );
   if (panel === "feeds")
     return (
       <>
@@ -251,21 +324,27 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
             <Radar />
             Company Watch
           </div>
-          <button disabled={busy} onClick={() => navigate("feeds")}>
-            Feed inbox <ArrowRight />
-          </button>
+          {panel !== "profile" && (
+            <button disabled={busy} onClick={() => navigate("feeds")}>
+              Feed inbox <ArrowRight />
+            </button>
+          )}
         </div>
       </header>
       <main className={"wrap career " + (panel === "detail" ? "reading" : "")}>
         <div className="intro">
           <div>
             <div className="eyebrow">Private workspace</div>
-            <h1>Employers</h1>
-            <p>Keep track of opportunities and the evidence behind them.</p>
+            <h1>{panel === "profile" ? "My profile" : "Employers"}</h1>
+            <p>
+              {panel === "profile"
+                ? "Set your requirements and collect examples of your work."
+                : "Keep track of opportunities and the evidence behind them."}
+            </p>
           </div>
           {!panel || panel === "detail" ? toolbar : null}
         </div>
-        {panel && (
+        {panel && panel !== "profile" && (
           <button
             className="quiet"
             disabled={busy}
@@ -284,7 +363,46 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
           </div>
         )}
         {loaded &&
-          (panel === "add" ? (
+          (panel === "profile" && policy ? (
+            <Setup
+              policy={policy}
+              known={hasProfile}
+              code={session.current}
+              onExit={() => navigate("")}
+              onSaved={async (item, code) => {
+                session.current = code;
+                remember(item);
+                accept(await request("list", undefined, [], false, code));
+                navigate("");
+                say(
+                  "Profile open · Check your preferences against each employer’s evidence.",
+                );
+              }}
+            />
+          ) : panel === "existing" ? (
+            <section className="sheet">
+              <h2 tabIndex={-1} ref={area}>
+                Open existing workspace
+              </h2>
+              <p>
+                This window uses the workspace selected at startup. Check the
+                feed inbox for earlier research. To open a different home, stop
+                the server and restart it with WATCH_HOME set to that folder. No
+                records are merged.
+              </p>
+              <button className="primary" onClick={() => navigate("feeds")}>
+                Open feed inbox
+              </button>
+              <button
+                onClick={() => {
+                  navigate("");
+                  reload();
+                }}
+              >
+                Reload this workspace
+              </button>
+            </section>
+          ) : panel === "add" ? (
             <form
               className="sheet"
               onSubmit={(ev) => {
@@ -455,7 +573,7 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
               )}
             </section>
           ) : !items.length ? (
-            <Starter open={navigate} />
+            <Starter open={navigate} known={hasProfile} />
           ) : (
             <>
               <div className="line">
@@ -561,6 +679,9 @@ export function Workspace({ feeds }: { feeds: ReactNode }) {
                     )}
                     {policy && (
                       <Screening
+                        locked={profileRevision > 0 && !policy.guided}
+                        unlock={() => navigate("profile")}
+                        examples={saved?.profile.examples}
                         lead={current}
                         policy={policy}
                         busy={busy}

@@ -4,7 +4,19 @@ export default defineConfig(({ mode }) => ({
   build: { assetsInlineLimit: 0 },
   plugins:
     mode === "workspace"
-      ? []
+      ? [
+          {
+            name: "local-pdf-license",
+            async generateBundle() {
+              const { readFile } = await import("node:fs/promises");
+              this.emitFile({
+                type: "asset",
+                fileName: "PDF.js-LICENSE.txt",
+                source: await readFile("node_modules/pdfjs-dist/LICENSE"),
+              });
+            },
+          },
+        ]
       : [
           {
             name: "isolate-static-demo",

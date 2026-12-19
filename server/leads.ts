@@ -222,6 +222,11 @@ export async function openLeads(db: PGlite) {
       throw Error("Required private policy is missing");
   }
   async function review(raw: unknown, p: Policy, blocks: string[]) {
+    if (
+      (z.object({ profileRevision: z.int().optional() }).parse(raw)
+        .profileRevision ?? 0) !== (p.guided?.revision ?? 0)
+    )
+      throw Error("Conflict");
     const { id, version, facts } = z
       .object({ id: z.string(), version: z.int(), facts: evidenceSchema })
       .parse(raw);
@@ -238,6 +243,7 @@ export async function openLeads(db: PGlite) {
         throw Error("Conflict");
       const revision = version + 1;
       const record: Review = {
+        profileRevision: p.guided?.revision,
         facts,
         revision,
         recorded: new Date().toISOString(),

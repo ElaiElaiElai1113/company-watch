@@ -533,3 +533,224 @@ for (const width of [1360, 390])
       await stop();
     }
   });
+
+// Synthetic PDF with a URI annotation. Text extraction must never visit it.
+function samplePdf(line: string, pages = 1) {
+  const content = "BT /F1 14 Tf 50 700 Td (" + line + ") Tj ET";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Count " +
+      pages +
+      " /Kids [" +
+      "3 0 R ".repeat(pages) +
+      "] >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R /Annots [6 0 R] >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream",
+    "<< /Type /Annot /Subtype /Link /Rect [0 0 30 40] /A << /S /URI /URI (https://untrusted.example/) >> >>",
+  ];
+  let file = "%PDF-1.4\n";
+  const offsets = objects.map((body, i) => {
+    const offset = file.length;
+    file += i + 1 + " 0 obj\n" + body + "\nendobj\n";
+    return String(offset).padStart(10, "0") + " 00000 n \n";
+  });
+  const start = file.length;
+  return Buffer.from(
+    file +
+      "xref\n0 7\n0000000000 65535 f \n" +
+      offsets.join("") +
+      "trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n" +
+      start +
+      "\n%%EOF\n",
+  );
+}
+for (const width of [1360, 390])
+  test(
+    "guided profile and local suggestions " + width,
+    async ({ page }, info) => {
+      const home = await mkdtemp(join(tmpdir(), "guided-"));
+      const stop = await local("4693", home);
+      page.setDefaultTimeout(4000);
+      const url = "http://127.0.0.1:4693";
+      const external: string[] = [],
+        posts: string[] = [];
+      page.on("request", (r) => {
+        if (!r.url().startsWith(url + "/")) external.push(r.url());
+        if (r.method() === "POST") posts.push(r.postData()!);
+      });
+      const button = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      const label = (name: string) => page.getByLabel(name, { exact: true });
+      const fit = async () =>
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+      try {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(url);
+        await button("Practice with a sample").press("Enter");
+        await button("Reveal careers update").click();
+        await button("Reset demo").click();
+        await expect(button("Reveal careers update")).toBeVisible();
+        await button("Return to private workspace").click();
+        await button("Open existing workspace").click();
+        await button("Reload this workspace").click();
+        await button("Start my search").press("Enter");
+        await button("Skip setup").click();
+        await button("My profile").click();
+        const session = await readFile(
+          join(home, "private-session.txt"),
+          "utf8",
+        );
+        const unlock = async () => {
+          await label("Session code").fill(session);
+          await button("Unlock profile").click();
+          await expect(label("Role")).toBeVisible();
+        };
+        await label("Session code").fill("invalid");
+        await button("Unlock profile").click();
+        await expect(page.getByRole("alert")).toContainText("current code");
+        await unlock();
+        await label("Role").fill("Garden planner");
+        await page
+          .getByRole("combobox", { name: "Role priority", exact: true })
+          .selectOption("Preferred");
+        await page
+          .getByRole("combobox", { name: "Work arrangement", exact: true })
+          .selectOption("Remote");
+        await page
+          .getByRole("combobox", {
+            name: "Work arrangement priority",
+            exact: true,
+          })
+          .selectOption("Required");
+        await label("Time zone").fill("Bad zone");
+        await button("Save profile").click();
+        await expect(page.getByRole("alert")).toContainText("time zone");
+        await expect(label("Role")).toHaveValue("Garden planner");
+        await label("Time zone").fill("UTC");
+        await fit();
+        await page.screenshot({
+          path: info.outputPath("profile.png"),
+          fullPage: true,
+        });
+        await page.getByText("Use a résumé · optional").press("Enter");
+        const input = label("Résumé file");
+        const upload = (buffer: Buffer, name = "test.pdf") =>
+          input.setInputFiles({
+            buffer,
+            name,
+            mimeType: name.endsWith("pdf") ? "application/pdf" : "text/plain",
+          });
+        const invalid = async (buffer: Buffer) => {
+          await upload(buffer);
+          await expect(page.getByText(/Could not read/)).toBeVisible();
+        };
+        await invalid(Buffer.from("broken"));
+        await invalid(samplePdf("Oversized", 11));
+        await invalid(Buffer.alloc(2000001));
+        await upload(
+          Buffer.from("Created an orchard layout\nDiscard this private line"),
+          "test.txt",
+        );
+        await expect(button("Discard")).toHaveCount(2);
+        await button("Discard").last().click();
+        await button("Discard remaining suggestions").click();
+        await upload(samplePdf("Planned a garden and paths"));
+        await expect(
+          page.getByRole("textbox", { name: "My action" }),
+        ).toHaveValue("Planned a garden and paths");
+        await page
+          .getByRole("textbox", { name: "My action" })
+          .fill("Mapped the orchard");
+        await expect(
+          page.locator(".suggestion p", {
+            hasText: "Planned a garden and paths",
+          }),
+        ).toBeVisible();
+        await fit();
+        await button("Confirm this action").press("Enter");
+        await page
+          .getByRole("combobox", { name: "Source", exact: true })
+          .selectOption("School");
+        await label("Task").fill("Campus orchard");
+        await label("Result or how I checked it").fill("Checked sight lines");
+        await expect(page.getByRole("checkbox").first()).not.toBeChecked();
+        await button("Save profile").click();
+        await expect(button("Resume setup")).toBeVisible();
+        expect(posts.join("")).not.toMatch(
+          /Discard this private|Planned a garden|Created an orchard/,
+        );
+        const headers = {
+          "x-workspace": (await page
+            .locator("html")
+            .getAttribute("data-token"))!,
+          "x-watch-action": "1",
+          origin: url,
+        };
+        const api = async (op: string, data?: unknown) =>
+          page.request.post(url + "/api/workspace", {
+            headers,
+            data: { op, data },
+          });
+        expect((await api("profile")).status()).toBe(401);
+        expect(
+          (await api("profile", { version: 1, profile: {} })).status(),
+        ).toBe(401);
+        expect(await (await api("list")).text()).not.toMatch(
+          /Garden planner|Mapped the orchard/,
+        );
+        await page.reload();
+        await button("Resume setup").click();
+        await unlock();
+        await expect(label("What I did")).toHaveValue("Mapped the orchard");
+        await expect(label("Role")).toHaveValue("Garden planner");
+        await button("Continue to employers").click();
+        await button("Add company").click();
+        await label("Company name").fill("Cedar Grove");
+        await label("Public page").fill("https://cedar.example/jobs");
+        await page.getByLabel("What did you find?").selectOption("Vacancy");
+        await button("Save company").click();
+        await page.getByRole("button", { name: /Vacancy Manual/ }).click();
+        await page.getByText("Review evidence", { exact: true }).click();
+        await page
+          .getByLabel("Supporting evidence")
+          .fill("Remote within permitted territories");
+        for (const key of [
+          "guard",
+          "open",
+          "location",
+          "requirements",
+          "roleMatch",
+        ])
+          await page.locator('select[name="' + key + '"]').selectOption("Yes");
+        await button("Save review").click();
+        await expect(page.locator(".decision strong")).toHaveText("Hold");
+        await page
+          .locator('select[name="arrangementMatch"]')
+          .selectOption("Yes");
+        await button("Save review").click();
+        await expect(page.locator(".decision strong")).toHaveText("Qualified");
+        await page.getByText("My work examples").click();
+        await expect(page.getByText("Mapped the orchard")).toBeVisible();
+        await button("My profile").click();
+        await button("Unlock profile").click();
+        await label("Role").fill("Landscape planner");
+        await button("Save profile").click();
+        await page.getByRole("button", { name: /Vacancy Hold/ }).click();
+        await expect(
+          page.getByText(/Search preferences changed/),
+        ).toBeVisible();
+        await page.reload();
+        await page.getByRole("button", { name: /Vacancy Hold/ }).click();
+        await expect(
+          button("Unlock my profile to review evidence"),
+        ).toBeVisible();
+        expect(await page.content()).not.toContain("Mapped the orchard");
+        expect(external).toEqual([]);
+      } finally {
+        await stop();
+      }
+    },
+  );

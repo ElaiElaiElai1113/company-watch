@@ -1,4 +1,4 @@
-import { useState, useRef, type ReactNode } from "react";
+import { useState, useRef, useLayoutEffect, type ReactNode } from "react";
 import {
   ArrowRight,
   ArrowLeft,
@@ -232,13 +232,21 @@ export function Practice({ feeds }: { feeds: ReactNode }) {
   const main = useRef<HTMLDivElement>(null);
   const stages = path === "Developer" ? developer : designer;
   const [status, Icon, title, action] = stages[step];
+  const focusPending = useRef(false);
+  function focusHeading() {
+    window.scrollTo(0, 0);
+    main.current?.querySelector("h1")?.focus({ preventScroll: true });
+  }
+  // Focus after this transition commits, before another key can move focus.
+  useLayoutEffect(() => {
+    if (focusPending.current) focusHeading();
+    focusPending.current = false;
+  }, [path, step]);
   function open(next: Path, number = 0) {
+    if (path === next && step === number) return focusHeading();
+    focusPending.current = true;
     select(next);
     setStep(number);
-    requestAnimationFrame(() => {
-      window.scrollTo(0, 0);
-      main.current?.querySelector("h1")?.focus({ preventScroll: true });
-    });
   }
 
   return (
