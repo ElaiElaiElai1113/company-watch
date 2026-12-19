@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { profileSchema } from "../server/profile.ts";
+import { openProfile, profileSchema } from "../server/profile.ts";
+import { PGlite } from "@electric-sql/pglite";
 import { openStore } from "../server/store.ts";
 import {
   effective,
@@ -29,6 +30,43 @@ const profile = profileSchema.parse({
   },
 });
 const saved = { version: 1, revision: 1, profile };
+test("older profiles retain matching rules and examples when guidance changes", async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const store = await openProfile(db);
+  const example = {
+    origin: "Volunteer",
+    task: "Flyer",
+    action: "Adjusted type",
+    result: "Printed a proof",
+    link: "",
+    verified: true,
+    share: false,
+  };
+  const old = { preferences: profile.preferences, examples: [example] };
+  await db.query("INSERT INTO career_profile VALUES (true,4,3,$1)", [old]);
+  const current = await store.load();
+  assert.deepEqual(current.profile, {
+    ...old,
+    profession: "Custom role",
+    stage: "Choose later",
+  });
+  for (const invalid of [{ profession: "__proto__" }, { stage: "School" }])
+    await assert.rejects(
+      store.save({ version: 4, profile: { ...old, ...invalid } }, false),
+    );
+  const next = {
+    ...old,
+    profession: "Operations coordinator",
+    stage: "Career changer",
+  };
+  await store.save({ version: 4, profile: next }, false);
+  assert.deepEqual(await store.load(), {
+    version: 5,
+    revision: 3,
+    profile: next,
+  });
+});
 const facts = evidenceSchema.parse({
   ...evidence,
   matches: { arrangement: "Yes", role: "Yes" },

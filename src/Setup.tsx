@@ -13,6 +13,13 @@ import {
 } from "./profile.ts";
 import { request } from "./workspace.tsx";
 import { suggestions } from "./resume.ts";
+import {
+  guides,
+  professions,
+  stages,
+  stageIdeas,
+  workIdeas,
+} from "./professions.ts";
 
 type Example = Profile["examples"][number];
 const blank: Example = {
@@ -187,6 +194,9 @@ export function Setup({ policy, known, code, onSaved, onExit }: Props) {
   };
   const locked = policy.guided?.locked ?? !!(policy.gate || policy.minimum);
   const { preferences: p, examples } = item?.profile ?? {};
+  const { profession = "Custom role", stage = "Choose later" } =
+    item?.profile ?? {};
+  const guide = guides[profession];
   const pay = p?.pay;
   const priority = (name: keyof Profile["preferences"]) => (
     <label>
@@ -271,6 +281,61 @@ export function Setup({ policy, known, code, onSaved, onExit }: Props) {
           </p>
           <fieldset disabled={busy}>
             <legend>01 · Search preferences</legend>
+            <div className="split">
+              <label>
+                Profession
+                <select
+                  value={profession}
+                  onChange={(e) =>
+                    update({
+                      profession: e.target.value as Profile["profession"],
+                    })
+                  }
+                >
+                  {professions.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Career stage
+                <select
+                  value={stage}
+                  onChange={(e) =>
+                    update({ stage: e.target.value as Profile["stage"] })
+                  }
+                >
+                  {stages.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="query" aria-live="polite">
+              <p>{guide.employer}</p>
+              {stageIdeas[stage] && <p>{stageIdeas[stage]}</p>}
+              <small>
+                These suggestions only guide your search. Set any title under
+                Role for screening. Changing profession keeps your rules and
+                contact restrictions.
+              </small>
+              {guide.terms && p.role.value !== profession && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    update({
+                      preferences: {
+                        ...p,
+                        role: { ...p.role, value: profession },
+                      },
+                    })
+                  }
+                >
+                  {p.role.value ? "Replace role with " : "Use role · "}
+                  {profession}
+                </button>
+              )}
+            </div>
             {keys.map((key) => {
               if (key === "zone" && locked) return null;
               const opts =
@@ -309,6 +374,11 @@ export function Setup({ policy, known, code, onSaved, onExit }: Props) {
                     )}
                   </label>
                   {priority(key)}
+                  {key === "engagement" && field.value && (
+                    <small className="workAdvice" aria-live="polite">
+                      {workIdeas[field.value]}
+                    </small>
+                  )}
                 </div>
               );
             })}
@@ -447,6 +517,7 @@ export function Setup({ policy, known, code, onSaved, onExit }: Props) {
           </fieldset>
           <fieldset disabled={busy}>
             <legend>03 · What have you done?</legend>
+            <b>{guide.example}</b>
             <p>
               Examples are optional. School, personal and volunteer work count.
               Use only facts you can support and have permission to share.

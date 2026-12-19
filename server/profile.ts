@@ -8,6 +8,7 @@ import {
   periods,
 } from "../src/profile.ts";
 import { link } from "./references.ts";
+import { professions, stages } from "../src/professions.ts";
 
 export const amount = z
   .string()
@@ -67,6 +68,9 @@ const example = z.strictObject({
   share: z.boolean().default(false),
 });
 export const profileSchema = z.strictObject({
+  // Guidance does not participate in screening or invalidate past decisions.
+  profession: z.enum(professions).default("Custom role"),
+  stage: z.enum(stages).default("Choose later"),
   preferences: preferences.prefault({}),
   examples: z.array(example).max(20).default([]),
 });

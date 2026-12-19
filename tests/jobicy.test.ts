@@ -8,6 +8,7 @@ import { openDiscovery } from "../server/jobicy.ts";
 import { getPage, publicAddress, type Reply } from "../server/jobicyHttp.ts";
 import { action, openLeads, preview } from "../server/leads.ts";
 import { decide, policySchema } from "../server/screen.ts";
+import { guides } from "../src/professions.ts";
 
 const query = { industry: "engineering", geo: "apac", tag: "Python, React" };
 const sample = (id: number) => ({
@@ -57,6 +58,21 @@ function fixture(dir?: string) {
     },
   };
 }
+test("every public keyword suggestion works through the provider validator", async (t) => {
+  const { db, io, responses, calls, advance } = fixture();
+  t.after(() => db.close());
+  const search = await openDiscovery(db, io);
+  for (const { terms } of Object.values(guides)) {
+    responses.push(page([]));
+    await search([], [], { tag: terms, industry: "", geo: "" });
+    const params = calls.pop()!.searchParams;
+    assert.deepEqual(
+      Object.fromEntries(params),
+      terms ? { count: "100", tag: terms } : { count: "100" },
+    );
+    advance();
+  }
+});
 test("only fixed public HTTPS and unicast DNS answers", async () => {
   for (const ip of [
     "0.0.0.0",

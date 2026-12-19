@@ -754,3 +754,173 @@ for (const width of [1360, 390])
       }
     },
   );
+
+for (const width of [1360, 390])
+  test(
+    "profession guidance and private filters " + width,
+    async ({ page }, info) => {
+      const home = await mkdtemp(join(tmpdir(), "professions-"));
+      const stop = await local("4697", home);
+      const url = "http://127.0.0.1:4697";
+      const sent: unknown[] = [],
+        external: string[] = [];
+      try {
+        await page.route("**/*", async (route) => {
+          const request = route.request();
+          if (!request.url().startsWith(url + "/")) {
+            external.push(request.url());
+            return route.abort();
+          }
+          if (request.url() === url + "/api/workspace") {
+            const { op, data } = request.postDataJSON();
+            if (op === "discover" && data) {
+              sent.push(data);
+              return route.fulfill({ status: 400 });
+            }
+          }
+          return route.continue();
+        });
+        const session = await readFile(
+          join(home, "private-session.txt"),
+          "utf8",
+        );
+        const button = (name: string) =>
+          page.getByRole("button", { name, exact: true });
+        const field = (name: string) =>
+          page.getByRole(
+            [
+              "Profession",
+              "Career stage",
+              "Role priority",
+              "Type of work",
+              "Type of work priority",
+              "Profession for this search",
+              "History event",
+            ].includes(name)
+              ? "combobox"
+              : "textbox",
+            { name, exact: true },
+          );
+        const fit = async () =>
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(width);
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(url);
+        await button("Start my search").click();
+        await field("Session code").fill(session);
+        await button("Unlock profile").press("Enter");
+        await field("Profession").selectOption("Graphic designer");
+        await field("Career stage").selectOption("Recent graduate");
+        await button("Use role · Graphic designer").press("Enter");
+        await field("Role priority").selectOption("Required");
+        await field("Type of work").selectOption("Internship");
+        await field("Type of work priority").selectOption("Required");
+        await field("Home location").fill("Private Harbor");
+        await expect(page.getByText(/printed proof/)).toBeVisible();
+        await fit();
+        await page
+          .locator("fieldset")
+          .first()
+          .screenshot({ path: info.outputPath("profession.png") });
+        await button("Save profile").click();
+        await button("Find jobs").click();
+        const choice = field("Profession for this search");
+        await expect(choice).toHaveValue("Graphic designer");
+        await expect(page.getByText(/graduate programs/)).toBeVisible();
+        await expect(page.getByText(/next intake/)).toBeVisible();
+        await expect(page.getByText(/portfolio site/)).toBeVisible();
+        await expect(field("Industry")).toHaveValue("");
+        await expect(field("Keywords")).toHaveValue("");
+        await button("Use suggested keywords").press("Enter");
+        await expect(page.locator("code")).toContainText("graphic+designer");
+        await fit();
+        await page
+          .locator(".sheet")
+          .screenshot({ path: info.outputPath("search.png") });
+        await choice.selectOption("Operations coordinator");
+        await expect(page.getByText(/coordinate handovers/)).toBeVisible();
+        await expect(page.getByText(/portfolio site/)).toHaveCount(0);
+        await expect(field("Keywords")).toHaveValue("");
+        await button("Use suggested keywords").click();
+        await field("Keywords").fill("operations assistant");
+        await field("Keywords").press("Enter");
+        await expect(page.locator("code")).toHaveText(
+          "https://jobicy.com/api/jobs?count=100&tag=operations+assistant",
+        );
+        expect(sent).toEqual([]);
+        await button("Search Jobicy").press("Enter");
+        await expect(page.getByRole("alert")).toContainText(
+          "Check the filters",
+        );
+        await expect(field("Keywords")).toHaveValue("operations assistant");
+        expect(sent).toEqual([
+          { industry: "", geo: "", tag: "operations assistant" },
+        ]);
+        await button("Add company").click();
+        await field("Company name").fill("Cedar Kite");
+        await field("Public page").fill("https://cedar.example/jobs");
+        await button("Save company").click();
+        const employer = page.getByRole("button", { name: /Company Manual/ });
+        await employer.click();
+        await page.getByText("Route & contact history").click();
+        await page.getByText("Record a contact restriction").click();
+        await field("History event").selectOption("Opt-out");
+        await field("Event evidence reference").fill("Employer request");
+        await page.getByLabel("Keep this restriction").check();
+        await button("Save restriction").click();
+        await expect(page.getByText("Blocked", { exact: true })).toBeVisible();
+        await button("My profile").click();
+        await button("Unlock profile").click();
+        await field("Profession").selectOption("Software developer");
+        await expect(page.getByText(/a test that checked/)).toBeVisible();
+        await expect(page.getByText(/printed proof/)).toHaveCount(0);
+        await expect(field("Role")).toHaveValue("Graphic designer");
+        await expect(field("Role priority")).toHaveValue("Required");
+        await expect(field("Type of work")).toHaveValue("Internship");
+        await expect(field("Career stage")).toHaveValue("Recent graduate");
+        await field("Type of work").selectOption("Freelance");
+        await field("Career stage").selectOption("Career changer");
+        await button("Replace role with Software developer").click();
+        await button("Save profile").click();
+        await button("Find jobs").click();
+        await expect(page.getByText(/deliverables, fee/)).toBeVisible();
+        await expect(page.getByText(/transferable skill/)).toBeVisible();
+        await expect(page.getByText(/new developer/)).toBeVisible();
+        await expect(page.getByText(/next intake/)).toHaveCount(0);
+        await button("Back to employers").click();
+        await employer.click();
+        await page.getByText("Route & contact history").click();
+        await expect(page.getByText(/Possible contact match/)).toContainText(
+          "Opt-out",
+        );
+        await expect(page.getByText("Blocked", { exact: true })).toBeVisible();
+        await button("My profile").click();
+        await button("Unlock profile").click();
+        await field("Profession").selectOption("Custom role");
+        await field("Role").fill("Private Harbor gardener");
+        await field("Type of work").selectOption("Contract");
+        await button("Save profile").click();
+        await button("Find jobs").click();
+        await expect(choice).toHaveValue("Custom role");
+        await expect(page.getByText(/duration confirmed/)).toBeVisible();
+        await expect(page.getByText(/new developer/)).toHaveCount(0);
+        await expect(page.locator("code")).toHaveText(
+          "https://jobicy.com/api/jobs?count=100",
+        );
+        await expect(page.locator(".sheet")).not.toContainText(
+          "Private Harbor",
+        );
+        await page.reload();
+        await button("Find jobs").click();
+        await expect(
+          page.getByText(/resume your saved guidance/),
+        ).toBeVisible();
+        await expect(page.getByText(/duration confirmed/)).toHaveCount(0);
+        expect(sent).toHaveLength(1);
+        expect(external).toEqual([]);
+      } finally {
+        await stop();
+      }
+    },
+  );

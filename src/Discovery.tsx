@@ -1,33 +1,83 @@
 import { useState } from "react";
 import type { Discovery } from "../server/jobicy.ts";
 import { jobSearch, type Filters } from "./jobicy.ts";
+import { guides, professions, stageIdeas, workIdeas } from "./professions.ts";
 
 const when = (value?: number) =>
   value ? new Date(value).toLocaleString() : "Never";
 export function JobSearch({
   state,
+  profession = "Custom role",
+  stage = "Choose later",
+  engagement = "",
+  locked,
   busy,
   search,
   navigate,
 }: {
   state?: Discovery;
+  profession?: keyof typeof guides;
+  stage?: keyof typeof stageIdeas;
+  engagement?: string;
+  locked: boolean;
   busy: boolean;
   search: (query?: Filters) => void;
   navigate: (name: string) => void;
 }) {
   const [filters, set] = useState({
-    industry: "engineering",
+    industry: "",
     geo: "",
     tag: "",
   });
+  const [choice, choose] = useState(profession);
+  const guide = guides[choice];
   const h = state?.health;
   const cooling = !!h && h.until > Date.now();
   return (
     <>
+      <label>
+        Profession for this search
+        <select
+          disabled={busy}
+          value={choice}
+          onChange={(e) => {
+            if (filters.tag && filters.tag === guide.terms)
+              set({ ...filters, tag: "" });
+            choose(e.target.value as keyof typeof guides);
+          }}
+        >
+          {professions.map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+      </label>
+      {locked && (
+        <small>
+          Open My profile to resume your saved guidance. Changes here only
+          affect this search.
+        </small>
+      )}
+      <div className="query" aria-live="polite">
+        <p>{guide.employer}</p>
+        {stageIdeas[stage] && <p>{stageIdeas[stage]}</p>}
+        {workIdeas[engagement] && <p>{workIdeas[engagement]}</p>}
+        <p>
+          <b>Check the hiring page first.</b> {guide.question}
+        </p>
+        <small>
+          Only ask if the employer invites questions. News alone is not an
+          invitation.
+        </small>
+      </div>
       <p>
-        Remote vacancies from the last seven days. Coverage varies by region.
+        Jobicy covers recent remote vacancies from the last seven days. Local,
+        on-site and hybrid roles, internships and project work may be missing.
         Check eligibility and pay separately.
       </p>
+      <small>
+        Save an official page with Add company or use Feed inbox for permitted
+        feeds configured in config.json.
+      </small>
       <div className="actions">
         <button disabled={busy} onClick={() => navigate("add")}>
           Add company
@@ -38,10 +88,9 @@ export function JobSearch({
       </div>
       <form
         className="discovery"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (h && !cooling && !state?.paused) search(filters);
-        }}
+        autoComplete="off"
+        spellCheck={false}
+        onSubmit={(event) => event.preventDefault()}
       >
         <div className="split">
           <label>
@@ -70,11 +119,23 @@ export function JobSearch({
         <small>
           Use Jobicy slugs like marketing or apac. Leave blank for all.
         </small>
+        {guide.terms && (
+          <div className="query">
+            <p>{guide.terms}</p>
+            <button
+              type="button"
+              disabled={busy || filters.tag === guide.terms}
+              onClick={() => set({ ...filters, tag: guide.terms })}
+            >
+              {filters.tag ? "Replace keywords" : "Use suggested keywords"}
+            </button>
+          </div>
+        )}
         <label>
           Keywords
           <input
             maxLength={140}
-            placeholder="Python, React"
+            placeholder="Public titles or skills"
             value={filters.tag}
             disabled={busy}
             onChange={(e) => set({ ...filters, tag: e.target.value })}
@@ -114,7 +175,20 @@ export function JobSearch({
             Check availability
           </button>
         ) : (
-          <button disabled={busy || state?.paused} className="primary">
+          <button
+            type="button"
+            disabled={busy || state?.paused}
+            className="primary"
+            onClick={(e) => {
+              if (
+                h &&
+                !cooling &&
+                !state?.paused &&
+                e.currentTarget.form?.reportValidity()
+              )
+                search(filters);
+            }}
+          >
             Search Jobicy
           </button>
         )}

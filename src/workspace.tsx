@@ -460,6 +460,10 @@ export function Workspace({
               {panel === "discover" ? (
                 <JobSearch
                   state={discovery}
+                  profession={saved?.profile.profession}
+                  stage={saved?.profile.stage}
+                  engagement={saved?.profile.preferences.engagement.value}
+                  locked={hasProfile && !saved}
                   busy={busy}
                   search={searchJobs}
                   navigate={navigate}

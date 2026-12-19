@@ -194,6 +194,9 @@
 .setup form {
   margin: 0;
 }
+.setup .workAdvice {
+  grid-column: 1 / -1;
+}
 .setup fieldset,
 .setup .suggestion {
   gap: 16px;
