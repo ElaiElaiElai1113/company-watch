@@ -9,6 +9,24 @@ public static class Setup {
     const string Manifest = "CompanyWatch.files";
     const string Launcher = "CompanyWatch.exe";
 
+    // Windows can briefly retain a handle to a file in a stopped installation.
+    // Never replace an existing destination or retry the whole setup operation.
+    public static void MoveInstallDirectory(string source, string destination) {
+        for (int attempt = 0; ; attempt++) {
+            try {
+                Directory.Move(source, destination);
+                return;
+            } catch (Exception error) {
+                int code = error.HResult & 0xffff;
+                if (!(error is IOException || error is UnauthorizedAccessException) ||
+                    (code != 5 && code != 32 && code != 33) || attempt >= 12 ||
+                    !Directory.Exists(source) || Directory.Exists(destination) || File.Exists(destination))
+                    throw;
+                System.Threading.Thread.Sleep(250);
+            }
+        }
+    }
+
     // Walk actual children, never follow links or delete an unlisted user file.
     static void Inspect(string dir, HashSet<string> files, List<string> paths) {
         if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0)
@@ -53,11 +71,11 @@ public static class Setup {
             throw new IOException("A different shortcut uses this name. Rename it first:\n" + shortcut);
 
         Clean(stage);
-        if (Directory.Exists(old) && !Directory.Exists(app)) Directory.Move(old, app);
+        if (Directory.Exists(old) && !Directory.Exists(app)) MoveInstallDirectory(old, app);
         Clean(old);
         Clean(app, true);
         if (remove) {
-            if (Directory.Exists(app)) Directory.Move(app, old);
+            if (Directory.Exists(app)) MoveInstallDirectory(app, old);
             File.Delete(shortcut);
             Clean(old);
             return;
@@ -72,11 +90,11 @@ public static class Setup {
                 zip.Entries.Select(entry => entry.FullName.Replace('/', '\\')));
             zip.ExtractToDirectory(stage);
         }
-        if (Directory.Exists(app)) Directory.Move(app, old);
+        if (Directory.Exists(app)) MoveInstallDirectory(app, old);
         try {
-            Directory.Move(stage, app);
+            MoveInstallDirectory(stage, app);
         } catch {
-            if (Directory.Exists(old)) Directory.Move(old, app);
+            if (Directory.Exists(old)) MoveInstallDirectory(old, app);
             throw;
         }
         link.TargetPath = target;

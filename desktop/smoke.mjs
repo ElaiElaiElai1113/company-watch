@@ -189,7 +189,11 @@ try {
     readdirSync(copies).find((name) => name.startsWith("Backup ")),
   );
   assert.ok(!existsSync(join(backup, "Workspace", "private-session.txt")));
-  if (!previous) renameSync(app, app + ".previous");
+  if (!previous) {
+    await run("interrupt");
+    assert.ok(!existsSync(app) && existsSync(app + ".previous"));
+    console.log("Temporary file lock released before interrupted upgrade.");
+  }
   await installCurrent();
   await serve(false, "newer");
   assert.notEqual(code(home), before);

@@ -5,8 +5,24 @@ if ((Get-Location).Path -ne $env:PILOT_DIR -or (Split-Path -Leaf $env:PILOT_DIR)
 }
 $app = Join-Path $env:PILOT_DIR 'App'
 $link = Join-Path $env:PILOT_DIR 'Test.lnk'
-if ($env:PILOT_ACTION -in 'install','remove') {
+if ($env:PILOT_ACTION -in 'install','remove','interrupt') {
     [Reflection.Assembly]::LoadFrom($env:PILOT_SETUP) | Out-Null
+    if ($env:PILOT_ACTION -eq 'interrupt') {
+        # Keep a real Windows handle open across the first rename attempt.
+        $handle = [IO.File]::OpenRead((Join-Path $app 'CompanyWatch.exe'))
+        $worker = [PowerShell]::Create()
+        try {
+            [void]$worker.AddScript('param($file) Start-Sleep -Milliseconds 400; $file.Dispose()').AddArgument($handle)
+            $task = $worker.BeginInvoke()
+            [Setup]::MoveInstallDirectory($app, $app + '.previous')
+            [void]$worker.EndInvoke($task)
+            if ($worker.HadErrors) { throw 'Temporary lock was not released' }
+        } finally {
+            $handle.Dispose()
+            $worker.Dispose()
+        }
+        return
+    }
     [Setup]::Change($app, $link, ($env:PILOT_ACTION -eq 'remove'))
     return
 }
