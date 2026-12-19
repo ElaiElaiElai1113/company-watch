@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -17,7 +18,9 @@ import { promisify } from "node:util";
 import { chromium } from "@playwright/test";
 import { inquiry } from "../tests/inquiry.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "cw-test-"));
+// Hosted Windows runners can supply an 8.3 TEMP path. PowerShell expands
+// it on startup, so pass the same physical directory to the guard and cwd.
+const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "cw-test-")));
 const app = join(dir, "App");
 const home = join(dir, "Test data", "Workspace");
 const copies = join(dir, "Copies");

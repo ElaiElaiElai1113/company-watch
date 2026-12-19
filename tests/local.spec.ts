@@ -39,6 +39,8 @@ test("offline first inquiry by keyboard at narrow and wide widths", async ({
   const url = "http://127.0.0.1:4692";
   const stop = await local("4692", home);
   try {
+    // Report the stalled action before the whole journey hits its deadline.
+    page.setDefaultTimeout(7000);
     const external: string[] = [];
     await page.route("**/*", (route) => {
       if (
@@ -66,10 +68,12 @@ test("offline first inquiry by keyboard at narrow and wide widths", async ({
       fullPage: true,
     });
     await page.setViewportSize({ width: 320, height: 800 });
-    await inquiry(page, code, false);
+    await test.step("Save by keyboard at 320px", () =>
+      inquiry(page, code, false));
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.reload();
-    await inquiry(page, code, true);
+    await test.step("Reopen by keyboard at 1280px", () =>
+      inquiry(page, code, true));
     await page.evaluate(() => document.fonts.ready);
     const writing = page.locator(".writing");
     await writing.evaluate((el) => el.scrollIntoView());
@@ -98,7 +102,12 @@ test("offline first inquiry by keyboard at narrow and wide widths", async ({
     await expect(body).toHaveValue(edited);
     expect(external).toEqual([]);
   } finally {
-    await stop();
+    // Release open browser connections before waiting for server.close().
+    try {
+      await page.close();
+    } finally {
+      await test.step("Stop the isolated workspace", stop);
+    }
   }
 });
 
