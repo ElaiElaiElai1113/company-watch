@@ -76,9 +76,44 @@ test("feed-only migration, v1 golden brief and stopped-directory rollback", asyn
   }
 });
 
+test("each launcher command has a distinct keyboard shortcut", async () => {
+  const launcher = await readFile("desktop/Launcher.cs", "utf8");
+  const buttons = [...launcher.matchAll(/Action\("\w+", "([^"]+)"/g)];
+  assert.ok(buttons.length >= 9);
+  const keys = new Set<string>();
+  for (const [, title] of buttons) {
+    const key = title.match(/&([a-z])/i)?.[1]?.toLowerCase();
+    assert.ok(key, title);
+    assert.ok(!keys.has(key), "Duplicate shortcut on " + title);
+    keys.add(key);
+  }
+});
+
 const notices = ["Lucide", "Manrope", "React", "Source-Serif"].map(
   (name) => name + "-LICENSE.txt",
 );
+test("bundled client notices match the locked libraries and fonts", async () => {
+  const text = async (file: string) =>
+    (await readFile(file, "utf8")).replace(/\s+/g, " ").trim();
+  for (const [name, packages] of Object.entries({
+    Lucide: ["lucide-react"],
+    Manrope: ["@fontsource-variable/manrope"],
+    React: ["react", "react-dom", "scheduler"],
+    "Source-Serif": ["@fontsource-variable/source-serif-4"],
+    "PDF.js": ["pdfjs-dist"],
+  })) {
+    const dirs = name === "PDF.js" ? ["local-dist"] : ["dist", "local-dist"];
+    for (const dir of dirs) {
+      const bundled = await text(join(dir, name + "-LICENSE.txt"));
+      for (const pkg of packages)
+        assert.equal(
+          bundled,
+          await text(join("node_modules", pkg, "LICENSE")),
+          pkg,
+        );
+    }
+  }
+});
 const forbidden =
   /\/api\/|X-Watch-Action|X-Workspace|private-session|WATCH_HOME|gate-results|route-results|contact-history|local-dist|jobicy|pdf\.worker|Unlock profile|Résumé file|mailto:|[\w.-]+@[\w.-]+\.\w+|[A-Z]:[\\/]Users|\/home\/|BEGIN [^\n]*PRIVATE KEY/i;
 

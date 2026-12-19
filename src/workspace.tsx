@@ -299,6 +299,14 @@ export function Workspace({
   const area = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const employerSearch = useRef<HTMLInputElement>(null);
+  const focusAfterSave = useRef(false);
+  // An animation frame can run before React mounts the list after a save.
+  useEffect(() => {
+    if (!busy && !panel && focusAfterSave.current) {
+      focusAfterSave.current = false;
+      employerSearch.current?.focus();
+    }
+  }, [busy, panel, items]);
   useEffect(() => {
     if (error) feedback.current?.focus();
   }, [error]);
@@ -382,7 +390,7 @@ export function Workspace({
                 " added for research. Open a result to check the evidence."
             : "Already saved. Check dismissed items too.",
         );
-        requestAnimationFrame(() => employerSearch.current?.focus());
+        focusAfterSave.current = true;
       } else {
         const updated = result.items.find((x) => x.id === (data as Lead).id)!;
         if (updated.dismissed !== archived) {

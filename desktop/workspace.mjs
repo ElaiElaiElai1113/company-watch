@@ -119,7 +119,9 @@ async function copy(source, restoring, backup) {
       throw Error("Recovery pending");
     const meta = restoring ? await verify(backup, source) : null;
     await temporary(parent, async (temp) => {
-      const target = restoring ? temp : join(temp, "Workspace");
+      // mkdtemp already created the parent. Give cp a new child on both
+      // paths so errorOnExist remains strict even for the root directory.
+      const target = join(temp, "Workspace");
       await cp(source, target, {
         recursive: true,
         force: false,
@@ -132,7 +134,7 @@ async function copy(source, restoring, backup) {
         // Verify the staged bytes too, before publishing any restored home.
         const staged = await snapshot(target);
         if (staged.digest !== meta.digest) throw Error("Backup changed");
-        await writeFile(join(temp, pending), JSON.stringify(meta), {
+        await writeFile(join(target, pending), JSON.stringify(meta), {
           flag: "wx",
         });
       } else {
@@ -150,7 +152,7 @@ async function copy(source, restoring, backup) {
         parent,
         (restoring ? "Restored " : "Backup ") + temp.slice(-6),
       );
-      await rename(temp, result);
+      await rename(restoring ? target : temp, result);
       console.log(result);
     });
   });

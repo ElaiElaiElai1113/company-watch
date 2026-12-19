@@ -175,7 +175,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Build before testing. The release tests inspect both outputs and restore an earlier feed database. Linux CI runs the complete suite. The Windows smoke job covers the build, upgrade, demo isolation and local employer entry. Both use Node 24 and fictional fixtures. See [test coverage, trade-offs and contribution guide](docs/engineering.md#testing-and-contributing).
+Build before testing. Release tests inspect both outputs, compare client licenses and restore an earlier feed database. The Linux workflow runs the Node and Chromium suites. The Windows workflow adds a three-engine check of practice, employer entry and keyboard drafting, then exercises the installer in temporary folders. Both use Node 24 and fictional fixtures. See the [release checklist](docs/release.md) and [contribution guide](docs/engineering.md#testing-and-contributing).
 
 ## Boundaries
 

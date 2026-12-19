@@ -23,8 +23,9 @@ const home = join(dir, "Test data", "Workspace");
 const copies = join(dir, "Copies");
 const out = resolve("windows-build");
 const setup = join(out, "CompanyWatchSetup.exe");
+const [previous, expectedHash] = process.argv.slice(2);
 const command = readFileSync("desktop/smoke.ps1", "utf8");
-const run = async (action, source = "") =>
+const run = async (action, source = "", installer = setup) =>
   (
     await promisify(execFile)(
       "powershell.exe",
@@ -35,7 +36,7 @@ const run = async (action, source = "") =>
         timeout: 100000,
         env: {
           ...process.env,
-          PILOT_SETUP: setup,
+          PILOT_SETUP: installer,
           PILOT_DIR: dir,
           PILOT_ACTION: action,
           PILOT_FROM: source,
@@ -150,15 +151,27 @@ async function serve(first, stage) {
 try {
   const manifest = JSON.parse(readFileSync(join(out, "manifest.json")));
   assert.equal(hash(setup), manifest.sha256);
-  await run("install");
-  assert.ok(existsSync(join(dir, "Test.lnk")));
-  for (const [file, expected] of manifest.files)
-    assert.equal(hash(join(app, file)), expected);
-  console.log(
-    "Installed in temporary folder, verified shortcut and",
-    manifest.files.length,
-    "payload digests.",
-  );
+  async function installCurrent() {
+    await run("install");
+    assert.ok(existsSync(join(dir, "Test.lnk")));
+    for (const [file, expected] of manifest.files)
+      assert.equal(hash(join(app, file)), expected);
+    console.log(
+      "Verified shortcut and",
+      manifest.files.length,
+      "payload digests.",
+    );
+  }
+  async function installPrevious() {
+    assert.match(expectedHash ?? "", /^[a-f0-9]{64}$/i);
+    assert.equal(hash(previous), expectedHash.toLowerCase());
+    assert.notEqual(hash(previous), manifest.sha256);
+    await run("install", "", resolve(previous));
+    assert.ok(existsSync(join(dir, "Test.lnk")));
+    console.log("Installed previous pilot", expectedHash);
+  }
+  if (previous) await installPrevious();
+  else await installCurrent();
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN });
   await serve(true);
   const before = code(home);
@@ -173,13 +186,18 @@ try {
     readdirSync(copies).find((name) => name.startsWith("Backup ")),
   );
   assert.ok(!existsSync(join(backup, "Workspace", "private-session.txt")));
-  renameSync(app, app + ".previous");
-  await run("install");
+  if (!previous) renameSync(app, app + ".previous");
+  await installCurrent();
   await serve(false, "newer");
   assert.notEqual(code(home), before);
   console.log(
-    "Missing config guard, interrupted upgrade recovery, restart, session rotation and window close passed.",
+    previous
+      ? "Upgraded the previous pilot, reopened its draft and recorded a newer opt-out."
+      : "Missing config guard, interrupted upgrade recovery, restart, session rotation and window close passed.",
   );
+  // Roll the binaries back and restore their matching backup into a new
+  // folder. The original still carries the opt-out added after the upgrade.
+  if (previous) await installPrevious();
   const partial = join(copies, ".watch-partial-sample");
   renameSync(backup, partial);
   assert.match(await run("restore", partial), /Backup incomplete/);

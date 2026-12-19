@@ -91,7 +91,7 @@ public sealed class Launcher : Form {
             var parent = Pick("Choose where to create a new restored workspace.");
             if (parent != null) Run("preview", from, parent);
         });
-        reconcile = Action("reconcile", "Re&concile...", 373, 297, 181, (s,e) => {
+        reconcile = Action("reconcile", "Reco&ncile...", 373, 297, 181, (s,e) => {
             var original = Pick("Select the stopped original workspace with the latest contact restrictions.");
             if (original == null) return;
             if (MessageBox.Show(this, "Import contact restrictions from:\n" + original +

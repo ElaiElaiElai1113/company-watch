@@ -31,8 +31,14 @@ function Wait-ForWindow([scriptblock]$ready) {
 }
 try {
     if ($env:PILOT_ACTION -in 'serve', 'close') {
+        if ($controls['folder'].AccessibilityObject.Name -ne 'Selected workspace') { throw 'Missing folder label' }
+        foreach ($button in $controls) {
+            if ($button -isnot [Windows.Forms.Button]) { continue }
+            if (!$button.TabStop -or !$button.AccessibilityObject.Name) { throw "Inaccessible button $($button.Name)" }
+        }
         $controls['guide'].PerformClick()
         $guide = $window.OwnedForms[0]
+        if ($guide.Controls[0].AccessibilityObject.Name -ne 'First inquiry guide') { throw 'Missing guide label' }
         if ($guide.Name -ne 'guide' -or !$guide.Controls[0].ReadOnly -or $guide.Controls[0].Text -notmatch 'Ready for human review') { throw 'Missing guide' }
         $guide.Close()
         $controls['start'].PerformClick()
