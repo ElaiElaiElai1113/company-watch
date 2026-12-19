@@ -9,7 +9,7 @@ import lockfile from "proper-lockfile";
 import { z } from "zod";
 import { openStore } from "./store.ts";
 import { openOllama } from "./ollama.ts";
-import { webLink } from "./feed.ts";
+import { requestFeed, webLink } from "./feed.ts";
 import { brief } from "../src/model.ts";
 const dir = resolve(process.env.WATCH_HOME || ".watch");
 const text = z.string().trim().min(1);
@@ -59,7 +59,14 @@ const db = await openStore(
   projects,
   join(dir, "pg"),
   openOllama(process.env.WATCH_OLLAMA_MODEL),
+  config.data.paused.map((s) => s.toLowerCase()),
 );
+const unchanged = async () =>
+  (await readFile(join(dir, "config.json"), "utf8")) === raw;
+async function loadFeed(url: string) {
+  if (!(await unchanged())) throw Error("Conflict");
+  return requestFeed(url);
+}
 await db.leads.protect(!!config.data.screening.gate);
 const policy = config.data.screening;
 // Keep the profile snapshot stable from screening through each protected write.
@@ -101,17 +108,17 @@ const mime: Record<string, string> = {
 };
 if (process.argv.includes("--check")) {
   try {
-    await db.scan();
+    await db.scan(loadFeed);
     const data = await db.state();
     console.table(
       data.health.map((s) => ({
         company: s.company,
-        result: s.error || "OK",
+        result: s.paused ? "Paused" : s.error || "OK",
         attempts: s.attempts,
       })),
     );
     console.log(data.changes.length, "total revisions");
-    if (data.health.some((h) => h.error)) process.exitCode = 1;
+    if (data.health.some((h) => !h.paused && h.error)) process.exitCode = 1;
   } finally {
     await close();
   }
@@ -190,8 +197,6 @@ if (process.argv.includes("--check")) {
           ) {
             if (req.headers.origin !== origin && body.op === "discover")
               return fail(403);
-            const unchanged = async () =>
-              (await readFile(join(dir, "config.json"), "utf8")) === raw;
             if (!(await unchanged())) return fail(409);
             if (body.op === "discover") {
               const result = await db.discover(
@@ -208,8 +213,19 @@ if (process.argv.includes("--check")) {
             const unlocked =
               req.headers.origin === origin &&
               req.headers["x-private-session"] === privateSecret;
-            if ((await readFile(join(dir, "config.json"), "utf8")) !== raw)
-              return fail(409);
+            if (!(await unchanged())) return fail(409);
+            if (body?.op === "feed") {
+              if (req.headers.origin !== origin) return fail(403);
+              try {
+                await db.editFeed(body.data);
+              } catch (err) {
+                if (err instanceof Error && err.message === "Duplicate")
+                  return fail(422);
+                throw err;
+              }
+              res.end(JSON.stringify(await db.state()));
+              return;
+            }
             if (body?.op === "profile") {
               if (req.headers.origin !== origin) return fail(403);
               if (!unlocked) return fail(401);
@@ -275,8 +291,10 @@ if (process.argv.includes("--check")) {
         const match = path.match(
           /^\/api\/review\/([a-f0-9]{64})\/(inbox|saved|dismissed)$/,
         );
-        if (path === "/api/check") await db.scan();
-        else if (
+        if (path === "/api/check") {
+          if (!(await unchanged())) return fail(409);
+          await db.scan(loadFeed);
+        } else if (
           !match ||
           !(await db.review(
             match[1],

@@ -30,7 +30,7 @@ The stories are scripted illustrations. They use preset choices and in-memory st
 
 After building, stop the demo with Ctrl+C and run `npm start`. Open the printed local address and use **Add company** to save a public HTTPS reference. Select a result to record the next check, dismiss it or restore it. Group matching listings only after verifying they refer to the same employer. **Feed inbox** opens the existing revision history.
 
-Use a trusted, single-user computer. The local database is unencrypted. For regular use, choose a private [workspace folder](#use-your-own-feeds) before first start. Manual entry, file import and writing work offline. A search sends your filters to Jobicy. A feed check requests each configured URL. Opening external links visits those sites. The optional [Developer Outreach Skills](https://github.com/ElaiElaiElai1113/developer-outreach-skills) reader runs separately. [Local Ollama rewrites](docs/contact-review.md#optional-local-rewrite) are off by default and require permission for each excerpt. Company Watch has no mailbox connection.
+Use a trusted, single-user computer. The local database is unencrypted. For regular use, choose a private [workspace folder](#use-your-own-feeds) before first start. Manual entry, file import and writing work offline. A search sends your filters to Jobicy. A feed check requests each active feed. Opening external links visits those sites. The optional [Developer Outreach Skills](https://github.com/ElaiElaiElai1113/developer-outreach-skills) reader runs separately. [Local Ollama rewrites](docs/contact-review.md#optional-local-rewrite) are off by default and require permission for each excerpt. Company Watch has no mailbox connection.
 
 An empty home starts without feeds. To preview a local UTF-8 JSON report (under 10 MB, up to 2,000 entries), use **Import report**, review any partial coverage and select individual Jobicy references. No pages are fetched during import. Previously recorded URLs stay saved with their notes. A report uses this structure (illustrative data only).
 
@@ -86,10 +86,12 @@ Before activating a workspace that requires an external vacancy review, set a un
 
 ## Use your own feeds
 
-1. Create a directory outside the repository. Copy [config.example.json](config.example.json) there as `config.json`.
-2. Edit the HTTPS feed URLs and company names. Use trusted public feeds that permit polling. Replace the sample projects with your own work, exact phrases, verified contributions and optional public HTTPS links.
-3. Set `WATCH_HOME` to that directory. Restart after editing. Without an override, the app uses ignored `.watch/` and initializes an empty configuration on first use.
-4. Run `npm start` after building. Open [the local inbox](http://127.0.0.1:4317/). Choose **Run check**. Stop with Ctrl+C.
+1. Create an empty private folder outside the repository and set `WATCH_HOME` to it as shown below. Without an override the app uses ignored `.watch/`. Run `npm start` after building.
+2. Open [the local workspace](http://127.0.0.1:4317/) and choose **Feed inbox → Add or manage feeds**. Enter a company and a public HTTPS RSS or Atom URL. Only use feeds that allow polling. Exclude tokens, private addresses and credentials.
+3. Choose **Add feed**. Startup and edits make no requests to publishers. Review the active list before choosing **Run check**. This checks every active feed, with up to three attempts each. Respect publisher limits. Stop the app with Ctrl+C.
+4. **Remove** hides updates and saved briefs. Adding the same URL restores them. Feed subscriptions are stored in the local database separately from `config.json`. Configured feeds take precedence while present and can only be changed in that file.
+
+For optional project matching and file-managed feeds, see [config.example.json](config.example.json). Edit your existing configuration with the app stopped. Keep your other settings. Replace example projects with your own work, exact phrases, verified contributions and optional public HTTPS links. Domains in `paused` also block feed additions and checks on subdomains. Use `"feeds"` to pause all feeds. Restart after editing.
 
 ```powershell
 $env:WATCH_HOME = (Resolve-Path ../my-watch).Path
@@ -152,15 +154,16 @@ Matching uses normalized whole terms including phrases. A hit is a reason to ins
 
 | Method | Route | Response |
 | --- | --- | --- |
-| GET | `/api/state` | Active sources and last success, revisions, reviews and configured work examples |
+| GET | `/api/state` | Listed sources, pause status and last success, revisions, reviews and configured work examples |
 | GET | `/api/saved` | Array of saved company-watch/1 briefs with matches |
-| POST | `/api/check` | Updated state after reading feeds |
+| POST | `/api/check` | Updated state after reading unpaused feeds |
+| POST | `/api/workspace` with `op: "feed"` | Add or remove a local subscription and return updated state. Requires the same origin and workspace token. |
 | POST | `/api/review/{id}/{inbox,saved,dismissed}` | Updated state or 404 for an unknown revision |
 
 Writes require the header `X-Watch-Action: 1`. Example of an empty workspace before checking a feed, with project examples omitted for brevity:
 
 ```json
-{"changes":[],"health":[{"company":"Example","url":"https://example.org/feed","last":null,"attempts":0,"error":null}],"projects":[]}
+{"changes":[],"health":[{"company":"Example","url":"https://example.org/feed","paused":false,"last":null,"attempts":0,"error":null}],"projects":[]}
 ```
 
 ## Tests

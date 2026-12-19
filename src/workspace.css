@@ -2,6 +2,57 @@
   padding-bottom: 50px;
   overflow-wrap: anywhere;
 }
+.feed-manager {
+  padding-bottom: 14px;
+}
+.feed-manager summary {
+  font-weight: 750;
+  color: var(--pine);
+}
+.feed-manager summary span {
+  font-size: 0.83rem;
+  margin-left: auto;
+}
+.feed-manager .sheet {
+  margin-top: 8px;
+  max-width: none;
+  padding: clamp(14px, 2vw, 24px);
+  font-size: 0.92rem;
+  color: var(--muted);
+  gap: 12px;
+}
+.feed-manager form,
+.feed-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: end;
+  color: #182f29;
+}
+.feed-manager form label,
+.feed-row > div {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.feed-manager form label:nth-child(2) {
+  flex-grow: 2;
+}
+@media (max-width: 600px) {
+  .feed-manager form label {
+    flex-basis: 100%;
+  }
+}
+.feed-row {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+  align-items: center;
+}
+.feed-row small {
+  color: var(--muted);
+}
+.feed-manager [role="alert"] {
+  color: #9c3317;
+}
 .career .intro h1 {
   margin-top: 5px;
 }

@@ -60,12 +60,20 @@ function exportBrief(c: Change, data: State, demo: boolean) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-function App({ sample = false }: { sample?: boolean }) {
+function App({
+  sample = false,
+  Manager,
+}: {
+  sample?: boolean;
+  Manager?: typeof import("./workspace.tsx").FeedManager;
+}) {
   const demo = import.meta.env.MODE !== "workspace" || sample;
   const [data, set] = useState<State>(
     demo ? start : { changes: [], projects: [], health: [] },
   );
   const [busy, pending] = useState(!demo),
+    [ready, loaded] = useState(false),
+    [editing, edit] = useState(false),
     [error, problem] = useState(false),
     [notice, say] = useState("");
   const [tab, view] = useState<Review>("inbox"),
@@ -74,7 +82,8 @@ function App({ sample = false }: { sample?: boolean }) {
     [filter, limit] = useState(false),
     [open, show] = useState(false);
   const detail = useRef<HTMLElement>(null);
-  const bad = data.health.filter((h) => h.error);
+  const bad = data.health.filter((h) => !h.paused && h.error);
+  const enabled = data.health.filter((h) => !h.paused).length;
   const changes = data.changes
     .slice()
     .sort(
@@ -116,6 +125,7 @@ function App({ sample = false }: { sample?: boolean }) {
         };
       else next = simulate(data, path === "timeout");
       set(next);
+      loaded(true);
       if (status) {
         say(c.company + " moved to " + tabs[status] + ".");
         show(false);
@@ -179,14 +189,34 @@ function App({ sample = false }: { sample?: boolean }) {
             )}
             <button
               className="primary"
-              disabled={busy}
+              disabled={busy || (!demo && !enabled)}
               onClick={() => run("check")}
             >
               <RefreshCw />
-              {busy ? "Checking…" : bad.length ? "Retry check" : "Run check"}
+              {busy && !editing
+                ? "Checking…"
+                : bad.length
+                  ? "Retry check"
+                  : "Run check"}
             </button>
           </div>
         </div>
+        {Manager && ready && (
+          <Manager
+            health={data.health}
+            busy={busy}
+            pending={(value) => {
+              edit(value);
+              pending(value);
+            }}
+            update={(next) => {
+              set(next);
+              show(false);
+              say("");
+              problem(false);
+            }}
+          />
+        )}
         {error && (
           <div className="warn" role="alert">
             Cannot reach the local workspace. Check the server and reload before
@@ -213,21 +243,24 @@ function App({ sample = false }: { sample?: boolean }) {
               </button>
             ))}
           </nav>
-          <details className="sources">
-            <summary>
-              <Rss />
-              {data.health.length} sources
-            </summary>
-            <div>
-              {data.health.map((h) => (
-                <p key={h.company + h.url}>
-                  <b>{h.company}</b> {h.error || (!h.last ? "Unchecked" : "OK")}
-                  <br />
-                  Last success · {stamp(h.last)}
-                </p>
-              ))}
-            </div>
-          </details>
+          {demo && (
+            <details className="sources">
+              <summary>
+                <Rss />
+                {data.health.length} sources
+              </summary>
+              <div>
+                {data.health.map((h) => (
+                  <p key={h.company + h.url}>
+                    <b>{h.company}</b>{" "}
+                    {h.error || (!h.last ? "Unchecked" : "OK")}
+                    <br />
+                    Last success · {stamp(h.last)}
+                  </p>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
         <div className="message" role="status">
           {notice ||
@@ -273,7 +306,9 @@ function App({ sample = false }: { sample?: boolean }) {
                     : query || filter
                       ? "No matching updates. Try another filter."
                       : tab === "inbox"
-                        ? "Your inbox is clear. Run a check for updates."
+                        ? enabled
+                          ? "Your inbox is clear. Run a check for updates."
+                          : "Add an active feed to start checking for updates."
                         : "No updates here yet."}
                 </div>
               )}
@@ -425,10 +460,10 @@ function App({ sample = false }: { sample?: boolean }) {
 }
 const root = createRoot(document.getElementById("root")!);
 if (import.meta.env.MODE === "workspace") {
-  import("./workspace.tsx").then(({ Workspace }) =>
+  import("./workspace.tsx").then(({ Workspace, FeedManager }) =>
     root.render(
       <Workspace
-        feeds={<App />}
+        feeds={<App Manager={FeedManager} />}
         practice={<Practice feeds={<App sample />} />}
       />,
     ),

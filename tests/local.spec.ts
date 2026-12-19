@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 export async function local(port: string, home: string, mockWriter = false) {
-  const args = mockWriter ? ["--import", "./tests/fixtures/writer.mjs"] : [];
+  const args = ["--import", "./tests/fixtures/feeds.mjs"];
+  if (mockWriter) args.push("--import", "./tests/fixtures/writer.mjs");
   const proc = spawn(process.execPath, [...args, "server/start.ts"], {
     env: {
       ...process.env,
@@ -192,6 +193,38 @@ for (const width of [1360, 390])
       await expect(
         page.getByRole("heading", { name: "Research inbox" }),
       ).toBeVisible();
+      const config = await readFile(join(home, "config.json"), "utf8");
+      const address = page.getByLabel("Public feed URL");
+      await expect(button("Run check")).toBeDisabled();
+      await page.getByLabel("Company name").fill("Cedar Kite");
+      await address.fill("https://127.1/rss");
+      await button("Add feed").press("Enter");
+      await expect(page.getByRole("alert")).toContainText("public HTTPS");
+      await expect(address).toHaveValue("https://127.1/rss");
+      await address.fill("https://example.org/news.xml");
+      await address.press("Enter");
+      await expect(page.getByText(/Feed added locally/)).toBeVisible();
+      await expect(button("Run check")).toBeEnabled();
+      await expect(page.getByText(/Unchecked/)).toBeVisible();
+      await button("Run check").click();
+      await expect(page.getByText("Cedar Kite update").first()).toBeVisible();
+      await page.getByLabel("Company name").fill("Same");
+      await address.fill("https://EXAMPLE.org:443/news.xml#again");
+      await button("Add feed").click();
+      await expect(page.getByRole("alert")).toContainText(
+        "already on your list",
+      );
+      await page.screenshot({
+        path: info.outputPath("feeds.png"),
+        fullPage: true,
+      });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await button("Remove Cedar Kite feed").press("Enter");
+      await expect(page.getByText(/Feed removed/)).toBeVisible();
+      await expect(button("Run check")).toBeDisabled();
+      expect(await readFile(join(home, "config.json"), "utf8")).toBe(config);
       expect(external).toEqual([]);
     } finally {
       await stop();

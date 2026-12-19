@@ -24,6 +24,8 @@ export type Change = {
   review: Review;
 };
 export type Health = Source & {
+  removable?: boolean;
+  paused?: boolean;
   last: string | null;
   error: string | null;
   attempts: number;

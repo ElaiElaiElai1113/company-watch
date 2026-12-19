@@ -75,8 +75,8 @@ export function JobSearch({
         Check eligibility and pay separately.
       </p>
       <small>
-        Save an official page with Add company or use Feed inbox for permitted
-        feeds configured in config.json.
+        Save an official page with Add company or open Feed inbox to add a
+        permitted public RSS or Atom feed.
       </small>
       <div className="actions">
         <button disabled={busy} onClick={() => navigate("add")}>

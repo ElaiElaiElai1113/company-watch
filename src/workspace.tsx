@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { Lead, Preview } from "../server/leads.ts";
 import "./workspace.css";
+import type { State } from "./model.ts";
 type Report = Preview & { existing: boolean[] };
 import { Screening } from "./Screening.tsx";
 import { Setup } from "./Setup.tsx";
@@ -46,6 +47,14 @@ export async function request<T = Result>(
     body: JSON.stringify({ op, data, selected, group }),
   });
   if (response.status === 401) throw Error("Locked");
+  if (op === "feed" && !response.ok)
+    throw Error(
+      response.status === 422
+        ? "This feed is already on your list."
+        : response.status === 400
+          ? "Use a company name and a public HTTPS URL without credentials. Check for paused domains."
+          : "Could not update feeds. Finish any check, then reload and retry.",
+    );
   if (!response.ok)
     throw Error(
       response.status === 409
@@ -63,6 +72,138 @@ export async function request<T = Result>(
   return response.json();
 }
 const when = (v?: string | null) => v?.slice(0, 10) || "Undated";
+export function FeedManager({
+  health,
+  busy,
+  pending,
+  update,
+}: {
+  health: State["health"];
+  busy: boolean;
+  pending: (value: boolean) => void;
+  update: (state: State) => void;
+}) {
+  const [expanded, expand] = useState(!health.length);
+  const [company, name] = useState("");
+  const [url, address] = useState("");
+  const [error, fail] = useState("");
+  const [notice, say] = useState("");
+  const count = health.filter((h) => !h.paused).length;
+  async function edit(remove?: string) {
+    pending(true);
+    expand(true);
+    fail("");
+    say("");
+    try {
+      update(
+        await request<State>(
+          "feed",
+          remove
+            ? { operation: "remove", url: remove }
+            : { operation: "add", company, url },
+        ),
+      );
+      if (!remove) {
+        name("");
+        address("");
+      }
+      say(
+        remove
+          ? "Feed removed. Add the same URL to restore its history."
+          : "Feed added locally.",
+      );
+    } catch (err) {
+      fail(
+        err instanceof Error
+          ? err.message
+          : "Check your connection to the workspace.",
+      );
+    } finally {
+      pending(false);
+    }
+  }
+  return (
+    <details
+      className="career feed-manager"
+      open={expanded}
+      onToggle={(e) => expand(e.currentTarget.open)}
+    >
+      <summary>
+        <Plus /> Add or manage feeds <span>{count} active</span>
+      </summary>
+      <div className="sheet">
+        <p>
+          Use public RSS or Atom feeds that allow polling. Leave out secrets.
+          Run check requests all active feeds, with up to three attempts each.
+        </p>
+        <form
+          autoComplete="off"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void edit();
+          }}
+        >
+          <label>
+            Company name
+            <input
+              required
+              maxLength={120}
+              value={company}
+              disabled={busy}
+              onChange={(e) => name(e.target.value)}
+            />
+          </label>
+          <label>
+            Public feed URL
+            <input
+              type="url"
+              required
+              maxLength={2048}
+              placeholder="https://example.org/feed.xml"
+              value={url}
+              disabled={busy}
+              onChange={(e) => address(e.target.value)}
+            />
+          </label>
+          <button type="submit" disabled={busy}>
+            Add feed
+          </button>
+        </form>
+        {error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+        {health.some((h) => h.removable) && (
+          <small>
+            Removing a feed hides its updates and saved briefs. Add it again to
+            restore them.
+          </small>
+        )}
+        {health.map((h) => (
+          <div className="feed-row" key={h.url}>
+            <div>
+              <strong>{h.company}</strong> ·{" "}
+              {h.paused ? "Paused" : h.error || (h.last ? "OK" : "Unchecked")}
+              <p>{h.url}</p>
+              <small>
+                Last success ·{" "}
+                {h.last ? new Date(h.last).toLocaleString() : "Never"}
+                {!h.removable && " · Managed in config.json"}
+              </small>
+            </div>
+            {h.removable && (
+              <button
+                disabled={busy}
+                aria-label={"Remove " + h.company + " feed"}
+                onClick={() => edit(h.url)}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
 function Starter({
   open,
   known,

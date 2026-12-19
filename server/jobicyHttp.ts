@@ -1,5 +1,5 @@
 import { request } from "node:https";
-import { BlockList, isIP } from "node:net";
+import { BlockList, isIP, type LookupFunction } from "node:net";
 import { lookup } from "node:dns/promises";
 
 // Admit only public unicast destinations. Pin the checked address for this
@@ -36,6 +36,17 @@ export function publicAddress(ip: string) {
         !special.check(ip, "ipv6");
 }
 
+export const publicLookup: LookupFunction = (name, options, callback) => {
+  void lookup(name, { all: true, order: "ipv4first" })
+    .then((answers) => {
+      if (!answers.length || !answers.every((a) => publicAddress(a.address)))
+        throw Error("Destination");
+      if (options.all) callback(null, answers);
+      else callback(null, answers[0].address, answers[0].family);
+    })
+    .catch(() => callback(Error("DNS"), "", 0));
+};
+
 export type Reply = { status: number; retryAfter?: string; body?: unknown };
 export async function getPage(url: URL): Promise<Reply> {
   if (
@@ -57,19 +68,7 @@ export async function getPage(url: URL): Promise<Reply> {
           Accept: "application/json",
           "User-Agent": "CompanyWatch/0.1",
         },
-        lookup: (_name, _options, callback) => {
-          void lookup("jobicy.com", { all: true, order: "ipv4first" })
-            .then((answers) => {
-              if (
-                !answers.length ||
-                !answers.every((a) => publicAddress(a.address))
-              )
-                throw Error("Destination");
-              if (_options.all) callback(null, answers);
-              else callback(null, answers[0].address, answers[0].family);
-            })
-            .catch(() => callback(Error("DNS"), "", 0));
-        },
+        lookup: publicLookup,
       },
       async (res) => {
         const status = res.statusCode ?? 0;
