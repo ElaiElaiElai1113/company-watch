@@ -70,6 +70,7 @@ try {
   include("desktop/workspace.mjs");
   writeFileSync(join(root, "package.json"), '{"private":true,"type":"module"}');
   for (const name of [
+    "clients",
     "contacts",
     "feed",
     "jobicy",
@@ -85,7 +86,7 @@ try {
     "writing",
   ])
     include("server/" + name + ".ts");
-  for (const name of ["jobicy", "model", "professions", "profile"])
+  for (const name of ["clients", "jobicy", "model", "professions", "profile"])
     include("src/" + name + ".ts");
   for (const name of ["Lucide", "Manrope", "PDF.js", "React", "Source-Serif"])
     include("local-dist/" + name + "-LICENSE.txt");

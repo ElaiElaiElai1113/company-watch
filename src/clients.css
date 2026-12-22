@@ -1,0 +1,99 @@
+.clients {
+  padding-top: 24px;
+}
+.clients .intro {
+  margin: 22px 0;
+}
+.clients .sheet {
+  max-width: none;
+  padding: clamp(16px, 2vw, 28px);
+  align-content: start;
+  gap: 14px;
+}
+.clients .sheet h2 {
+  font-size: 1.65rem;
+  margin: 0;
+}
+.clients .sheet a {
+  color: var(--pine);
+  font-weight: 750;
+}
+.clients .sheet p,
+.clients .hint,
+.clients small {
+  color: var(--muted);
+}
+.clients .mix,
+.clientGrid,
+.prospect,
+.clientScore {
+  display: grid;
+  gap: 16px;
+}
+.clientGrid {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: start;
+  border: 0;
+  margin: 20px 0;
+  padding: 0;
+  min-width: 0;
+}
+.clients .mix {
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  margin: 16px 0;
+  gap: 8px;
+}
+.clients .mix button {
+  display: grid;
+  text-align: left;
+  justify-content: start;
+}
+.clients .mix strong {
+  font-size: 1.35rem;
+}
+.clients .mix [aria-pressed="true"] {
+  background: var(--pine);
+  color: white;
+}
+.clients .prospect {
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+  align-items: center;
+}
+.clients .clientScore {
+  justify-items: end;
+  gap: 6px;
+  color: var(--pine);
+}
+.clients .offer {
+  background: #eef4eb;
+  padding: 14px;
+  border-left: 3px solid var(--pine);
+}
+.clients .actions {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.clients [role="alert"] {
+  margin: 12px 0;
+}
+.clients .sheet label.choice input {
+  width: 18px;
+  height: 18px;
+}
+.clients .sheet input[readonly] {
+  background: #f5f5ef;
+}
+@media (max-width: 800px) {
+  .clientGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .clients .prospect {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .clients .clientScore {
+    display: flex;
+    justify-content: space-between;
+  }
+}

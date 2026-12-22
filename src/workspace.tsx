@@ -1,3 +1,4 @@
+import { Clients } from "./Clients.tsx";
 import { JobSearch } from "./Discovery.tsx";
 import type { Discovery } from "../server/jobicy.ts";
 import type { Filters } from "./jobicy.ts";
@@ -50,6 +51,14 @@ export async function request<T = Result>(
   if (response.status === 423)
     throw Error(
       "Restored workspace. Contact review and writing are paused. Stop the workspace and choose Reconcile in the desktop window.",
+    );
+  if (op === "clients" && response.status === 409)
+    throw Error(
+      "This buyer or source may already exist, or another edit was saved. Copy your notes and reload local results.",
+    );
+  if (op === "clients" && response.status === 400)
+    throw Error(
+      "Check the research format, public HTTPS source, paused domains, timestamp and USD amount (up to two decimals).",
     );
   if (op === "feed" && !response.ok)
     throw Error(
@@ -445,6 +454,10 @@ export function Workspace({
       >
         <Search /> Find jobs
       </button>
+      <button disabled={busy} onClick={() => navigate("clients")}>
+        <Search />
+        Find clients
+      </button>
       <button onClick={() => navigate("import")} disabled={busy}>
         <Upload /> Import report
       </button>
@@ -457,6 +470,8 @@ export function Workspace({
       </button>
     </div>
   );
+  if (panel === "clients")
+    return <Clients session={session.current} back={() => navigate("")} />;
   if (panel === "practice")
     return (
       <>

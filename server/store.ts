@@ -1,3 +1,4 @@
+import { openClients } from "./clients.ts";
 import { openDiscovery } from "./jobicy.ts";
 import { openProfile } from "./profile.ts";
 import { openWriting } from "./writing.ts";
@@ -213,6 +214,7 @@ export async function openStore(
     return running;
   }
   return {
+    clients: await openClients(db, state, blocks),
     profile: await openProfile(db),
     leads: await openLeads(db),
     discover: await openDiscovery(db),

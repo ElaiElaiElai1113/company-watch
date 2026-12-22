@@ -236,6 +236,12 @@ if (process.argv.includes("--check")) {
               res.end(JSON.stringify(await db.state()));
               return;
             }
+            if (body?.op === "clients") {
+              if (!unlocked) return fail(401);
+              if (recovering) return fail(423);
+              res.end(JSON.stringify(await db.clients(body.data)));
+              return;
+            }
             if (body?.op === "profile") {
               if (req.headers.origin !== origin) return fail(403);
               if (!unlocked) return fail(401);

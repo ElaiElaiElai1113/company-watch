@@ -1136,3 +1136,100 @@ for (const width of [1360, 390])
       }
     },
   );
+test("private client research, import, refusal, milestones and reload", async ({
+  page,
+}, info) => {
+  const home = await mkdtemp(join(tmpdir(), "clients-"));
+  const stop = await local("4697", home);
+  try {
+    page.setDefaultTimeout(4000);
+    const origin = "http://127.0.0.1:4697";
+    const outside: string[] = [];
+    await page.route("**/*", (route) => {
+      if (
+        route
+          .request()
+          .url()
+          .startsWith(origin + "/")
+      )
+        return route.continue();
+      outside.push(route.request().url());
+      return route.abort();
+    });
+    const code = (
+      await readFile(join(home, "private-session.txt"), "utf8")
+    ).trim();
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    const field = (name: string) => page.getByLabel(name, { exact: true });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(origin);
+    await expect(button("Find clients")).toBeEnabled();
+    await button("Find clients").press("Enter");
+    await field("Private session code").fill("wrong");
+    await button("Unlock pipeline").press("Enter");
+    await expect(page.getByRole("alert")).toContainText("code");
+    await field("Private session code").fill(code);
+    await button("Unlock pipeline").press("Enter");
+    const upload = async (data: unknown) =>
+      field("Preview research file").setInputFiles({
+        name: "research.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(data)),
+      });
+    await upload({ items: [] });
+    await expect(page.getByRole("alert")).toBeVisible();
+    await upload({
+      format: "client-research/1",
+      items: [
+        {
+          company: "North",
+          source: "Agency site",
+          url: "https://north.example/partner",
+          lane: "Agency",
+          need: "We need help automating bookings",
+        },
+      ],
+    });
+    await button("Review North").press("Enter");
+    await expect(
+      page.getByRole("combobox", { name: "Service", exact: true }),
+    ).toHaveValue("Automation");
+    await page
+      .getByRole("combobox", { name: "Route evidence", exact: true })
+      .selectOption("Invited");
+    await button("Save prospect").press("Enter");
+    await expect(page.getByRole("alert")).toContainText("permission");
+    await field("Decision maker and remit").fill("Partner lead");
+    await field("Required channel").fill("Partner form");
+    await field("Invitation and evidence").fill(
+      "Agency partner page invites applications",
+    );
+    await field("Conversation").check();
+    await field("Collected USD").fill("145.50");
+    await button("Save prospect").press("Enter");
+    await expect(button("Open North")).toBeVisible();
+    await expect(page.getByText("$145.50", { exact: true })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBe(360);
+    await page.screenshot({
+      path: info.outputPath("client-mobile.png"),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 1280, height: 880 });
+    await page.reload();
+    await button("Find clients").click();
+    await field("Private session code").fill(code);
+    await button("Unlock pipeline").press("Enter");
+    await button("Open North").click();
+    await expect(field("Collected USD")).toHaveValue("145.50");
+    await page.screenshot({
+      path: info.outputPath("client-wide.png"),
+      fullPage: true,
+    });
+    expect(outside).toEqual([]);
+  } finally {
+    await stop();
+  }
+});

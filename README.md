@@ -26,6 +26,10 @@ Open the loopback URL printed by Vite. Use **Reset demo** to start over.
 
 The stories are scripted illustrations. They use preset choices and in-memory state. Only `dist/` is for static hosting. Keep `local-dist/`, the server and workspace private. See [mobile examples and engineering notes](docs/engineering.md).
 
+## Find paid client work
+
+Choose **Find clients** in the [private workspace](#start-an-employer-list) to review buyer requests, agency partnerships and referrals. The [client pipeline guide](docs/client-pipeline.md) covers discovery links, feed suggestions, private skill imports, matching services, source reporting and payment records. Contact permission stays separate.
+
 ## Start an employer list
 
 After building, stop the demo with Ctrl+C and run `npm start`. Open the printed local address and use **Add company** to save a public HTTPS reference. Select a result to record the next check, dismiss it or restore it. Group matching listings only after verifying they refer to the same employer. **Feed inbox** opens the existing revision history.
