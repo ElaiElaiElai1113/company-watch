@@ -100,7 +100,7 @@ async function serve(first, stage) {
       assert.match(await run("--desktop", home), /Workspace busy/);
     }
     await page
-      .getByText("Fictional Transit", { exact: true })
+      .getByText("Sample Transit", { exact: true })
       .first()
       .waitFor();
     if (stage) {

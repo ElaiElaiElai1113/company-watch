@@ -259,7 +259,7 @@ export function Practice({ feeds }: { feeds: ReactNode }) {
           </div>
           <div className="mode">
             <i />
-            Fictional demo
+            Interactive demo · Sample feed
           </div>
         </div>
       </header>
@@ -300,7 +300,7 @@ export function Practice({ feeds }: { feeds: ReactNode }) {
                 {status}
               </div>
             </div>
-            <section className="worksheet" aria-label="Fictional case">
+            <section className="worksheet" aria-label="Practice case">
               {path === "Developer" ? (
                 <Developer step={step} />
               ) : (

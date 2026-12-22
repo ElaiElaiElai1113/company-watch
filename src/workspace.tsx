@@ -229,7 +229,7 @@ function Starter({
         <p>
           {known
             ? "Your profile is saved. Add a company or use Find jobs to preview a public search."
-            : "Try a fictional case, set search preferences or add a company directly. No résumé or AI needed. Saved records live in your workspace folder on this computer."}
+            : "Try a practice case, set search preferences or add a company directly. No résumé or AI needed. Saved records live in your workspace folder on this computer."}
         </p>
         <div className="actions">
           <button

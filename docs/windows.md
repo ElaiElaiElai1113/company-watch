@@ -8,7 +8,7 @@ Before opening setup, compare its SHA-256 checksum with the trusted builder's re
 
 1. Open `CompanyWatchSetup.exe` and confirm installation. Keep that file to repair or remove the app. Open **Company Watch** from Start.
 2. Use the default empty workspace or **Choose folder** for a different empty folder or an existing Company Watch home containing `config.json`. Choose a private local drive outside the installation. Stop any other app using that folder. Back up existing data before opening with a newer version.
-3. Choose **Start workspace**. Leave the window open. Your browser opens a local address. Use **Open browser** to return to it. For a short rehearsal choose **Practice with a sample**. To save a fictional message, start in a separate empty folder and open **First inquiry guide** in the desktop window. You can also [read the guide here](first-inquiry.md).
+3. Choose **Start workspace**. Leave the window open. Your browser opens a local address. Use **Open browser** to return to it. For a short rehearsal choose **Practice with a sample**. To save a sample message, start in a separate empty folder and open **First inquiry guide** in the desktop window. You can also [read the guide here](first-inquiry.md).
 4. For profile or writing access, choose **Copy session code** in the desktop window. Paste only into this session. The code also lives in `private-session.txt` and changes at every start. A clipboard manager may retain it. Clear it when finished.
 5. Save your work and choose **Stop workspace** or close the desktop window. Closing only the browser leaves the server running. Close stale tabs. The next launch remembers the last successfully opened folder.
 
@@ -18,13 +18,13 @@ Files are unencrypted. Use a trusted account. Manual entry works offline. Openin
 
 After a successful save, **Writing & outcomes** shows the version number and **Unsent**. Reopen the same record after restart to check your work. The form lets you start another version.
 
-![Fictional Transit shows version 1 ready for human review, marked unsent and manual, with the station map claim in the message.](inquiry.png)
+![Sample Transit shows version 1 ready for human review, marked unsent and manual, with the station map claim in the message.](inquiry.png)
 
 ## Getting help
 
 For a blank tab, check the desktop window and choose **Open browser**. After a restart, close stale tabs and copy the new code. For a blocked record check the reason and current evidence before proceeding. A saved restriction persists across roles. Read [the troubleshooting steps](first-inquiry.md#if-something-goes-wrong) or [contact review details](contact-review.md).
 
-For a reproducible bug, give the maintainer the build identifier, Windows and browser versions, steps using fictional data, expected result and actual result. Never attach your workspace, installation, résumé, messages, logs, backups or session code. Keep sensitive reports private. If you cannot reproduce safely, describe only the failing action.
+For a reproducible bug, give the maintainer the build identifier, Windows and browser versions, steps using sample data, expected result and actual result. Never attach your workspace, installation, résumé, messages, logs, backups or session code. Keep sensitive reports private. If you cannot reproduce safely, describe only the failing action.
 
 ## Back up, recover and remove
 
@@ -49,7 +49,7 @@ npm run smoke:windows
 
 The ignored `windows-build` directory contains the setup executable, a build-specific SHA-256 manifest and a launcher screenshot after smoke. Keep these private. Each build can have different executable timestamps, IDs and hashes. Verify each installer against its own manifest. Build from a trusted, clean dependency tree. The packaging script explicitly lists runtime modules and asset families, avoiding local workspaces, tests, development tools and optional database extensions.
 
-The smoke test loads the installer and launcher assemblies in disposable processes, redirects the installation, shortcut and all data to temporary folders, and disables automatic browser opening. It opens the embedded guide, exercises launcher controls with a system-only PATH, checks installed hashes and uses [the keyboard walkthrough](../tests/inquiry.ts) to save and reopen a reviewed unsent inquiry after restart. Browser requests outside the local app are blocked. The optional writer is disabled. It also checks busy refusals, a stopped backup, an interrupted same-version replacement, restoration and removal. It leaves normal user folders alone. The launcher screenshot substitutes a fictional folder name.
+The smoke test loads the installer and launcher assemblies in disposable processes, redirects the installation, shortcut and all data to temporary folders, and disables automatic browser opening. It opens the embedded guide, exercises launcher controls with a system-only PATH, checks installed hashes and uses [the keyboard walkthrough](../tests/inquiry.ts) to save and reopen a reviewed unsent inquiry after restart. Browser requests outside the local app are blocked. The optional writer is disabled. It also checks busy refusals, a stopped backup, an interrupted same-version replacement, restoration and removal. It leaves normal user folders alone. The launcher screenshot substitutes a sample folder name.
 
 The builder verifies and includes the [saxes 6.0.0 upstream license](https://raw.githubusercontent.com/lddubeau/saxes/v6.0.0/LICENSE), stored in `desktop/saxes-LICENSE.txt`. Recovery checks cover an interrupted backup, missing completion marker or database version, changed file, preview, restored hold and preservation of a later opt-out.
 

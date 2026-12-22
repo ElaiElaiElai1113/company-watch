@@ -12,7 +12,7 @@
   "projects": [
     {
       "name": "Sample release tracker",
-      "proof": "Fictional sample. Compared typed feed revisions.",
+      "proof": "Sample. Compared typed feed revisions.",
       "verification": "I replayed the same update twice and checked that only one record remained.",
       "terms": ["TypeScript", "Postgres", "release", "changelog"]
     }

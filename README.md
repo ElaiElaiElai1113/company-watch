@@ -2,7 +2,7 @@
 
 Find employers, check whether they welcome introductions and draft an inquiry. Keep evidence, work samples and contact history on your computer. Company Watch never sends messages or applies for you.
 
-**[Try the fictional feed demo](https://company-watch-blush.vercel.app/)** · [Write your first inquiry](docs/first-inquiry.md) · [Build from source](#one-minute-practice)
+**[Try the interactive feed demo](https://company-watch-blush.vercel.app/)** · [Write your first inquiry](docs/first-inquiry.md) · [Build from source](#one-minute-practice)
 
 The hosted link covers the original feed walkthrough. The two stories below are included in this source build. The [Windows x64 desktop pilot](docs/windows.md) includes offline instructions and manual drafting. It is unsigned and has no public download. First-time user and screen-reader testing remain [open](docs/pilot.md).
 
@@ -22,7 +22,7 @@ Open the loopback URL printed by Vite. Use **Reset demo** to start over.
 
 1. **Developer** starts with two references to one role. Choose **Reveal careers update** to resolve the location hold. Compare the ticket scanner test to the role. Choose **Check contact history** to discover why the reply blocks a duplicate application.
 2. **Designer** starts with a launch announcement. Choose **Read the invitation** to see what changed. Switch between asking about timing and offering a sample. Check permission before sharing any work.
-3. In **Feed inbox** choose **Run check**, then open Northline. Compare its previous reservation flow with group bookings. Save the update, simulate a timeout and retry. **Saved** still contains one revision. Export a fictional brief.
+3. In **Feed inbox** choose **Run check**, then open Northline. Compare its previous reservation flow with group bookings. Save the update, simulate a timeout and retry. **Saved** still contains one revision. Export a sample brief.
 
 The stories are scripted illustrations. They use preset choices and in-memory state. Only `dist/` is for static hosting. Keep `local-dist/`, the server and workspace private. See [mobile examples and engineering notes](docs/engineering.md).
 
@@ -42,7 +42,7 @@ Add an optional `paused` array of lowercase provider names or domains to config.
 
 ## Set up a local profile
 
-Use **Practice with a sample** to try fictional cases in memory, or choose **Start my search** in an empty list. **My profile** is available at any time. Existing workspaces open directly. The source build uses the home selected at startup. To switch folders, stop the server and follow [the workspace instructions](#use-your-own-feeds).
+Use **Practice with a sample** to try practice cases in memory, or choose **Start my search** in an empty list. **My profile** is available at any time. Existing workspaces open directly. The source build uses the home selected at startup. To switch folders, stop the server and follow [the workspace instructions](#use-your-own-feeds).
 
 Enter the current code in `private-session.txt` to open the profile. Reload to lock it again. You can skip setup, skip the résumé or save just your preferences. Until you review the employer’s evidence, listings stay in research. Required preferences add eligibility checks. A known mismatch excludes and an unknown match holds. Preferred matches order qualified jobs before manual fit scores. Undecided criteria have no weight. Your time zone sets the review day. A configured pay floor or private gate locks pay settings and the review zone. After changing search preferences, check the evidence again. Older evidence remains in review history.
 
@@ -64,7 +64,7 @@ On a vacancy or invitation, expand **Review evidence**. Record the original URL 
 
 Use [local contact review and writing](docs/contact-review.md) to verify the destination, save unsent versions and record confirmed outcomes. This workflow never sends or schedules messages.
 
-Add an optional `screening` object to the private home’s `config.json` and restart. The following is a fictional standalone example.
+Add an optional `screening` object to the private home’s `config.json` and restart. The following is a standalone example.
 
 ```json
 {"screening":{"currency":"EUR","minimum":"15","inclusive":false,"timeZone":"Europe/Vienna","location":"Remote within Austria","preference":"Part-time"}}
@@ -110,7 +110,7 @@ In each private project, use `proof` for what you personally changed. Add an opt
 
 ```json
 {
-  "name": "Fictional court scheduler",
+  "name": "Sample court scheduler",
   "proof": "Added a regression test for group reservations.",
   "verification": "I checked that an owner and a guest with the same ID count as two participants.",
   "terms": ["group bookings", "participants"]
@@ -123,7 +123,7 @@ Save the relevant update and compare the original article with the example. A gr
 
 Use the saved brief to remember what happened. Pick the detail that helps explain why you reached out. You can leave the rest in your notes.
 
-For example, imagine Northline invites introductions from testers and has just added group bookings. A developer who worked on the fictional scheduler above might write the following.
+For example, imagine Northline invites introductions from testers and has just added group bookings. A developer who worked on the sample scheduler above might write the following.
 
 > I’m looking for remote QA work and saw your update about group bookings. I worked on something similar for a court booking app.
 >
@@ -143,7 +143,7 @@ flowchart LR
   D <--> E[React workspace]
   E --> F[Saved feed brief]
   E --> I[Evidence and contact review]
-  G[Fictional fixtures] --> H[Static demo]
+  G[Test fixtures] --> H[Static demo]
 ```
 
 The worker reads up to the first 15 usable entries per feed. A source plus GUID, Atom ID or link identifies the item. Changes to its title, summary excerpt or URL create a revision. A transaction compares the latest record and a unique hash includes the previous revision to support reversions. Repeated scans leave review decisions intact. One in-flight scan is shared. Transient failures get up to three attempts. An empty or malformed feed leaves earlier evidence in place. A new URL starts a new source history.
@@ -175,7 +175,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Build before testing. Release tests inspect both outputs, compare client licenses and restore an earlier feed database. The Linux workflow runs the Node and Chromium suites. The Windows workflow adds a three-engine check of practice, employer entry and keyboard drafting, then exercises the installer in temporary folders. Both use Node 24 and fictional fixtures. See the [release checklist](docs/release.md) and [contribution guide](docs/engineering.md#testing-and-contributing).
+Build before testing. Release tests inspect both outputs, compare client licenses and restore an earlier feed database. The Linux workflow runs the Node and Chromium suites. The Windows workflow adds a three-engine check of practice, employer entry and keyboard drafting, then exercises the installer in temporary folders. Both use Node 24 and test fixtures. See the [release checklist](docs/release.md) and [contribution guide](docs/engineering.md#testing-and-contributing).
 
 ## Boundaries
 

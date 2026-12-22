@@ -6,16 +6,16 @@
 
 Use one approved installer on clean, standard-user Windows x64 machines. Record the build hash and platform. Provide a fresh private practice folder per person. Disconnect external networking, leave loopback available and keep the optional writer off. Avoid existing workspaces and personal files. Ask for consent to time and take anonymous notes. Allow anyone to stop. Do not record the screen, clipboard, names, addresses, codes, typed text or file paths.
 
-Include five or more people new to outreach, with non-developers, someone without a résumé and a career changer represented. Give everyone the same fictional task card. Let them find the built-in guide. Avoid coaching. Mark any help and measure assisted attempts separately. A separate access check follows.
+Include five or more people new to outreach, with non-developers, someone without a résumé and a career changer represented. Give everyone the same sample task card. Let them find the built-in guide. Avoid coaching. Mark any help and measure assisted attempts separately. A separate access check follows.
 
 ## Participant task card
 
 You are Robin. Choose an employer that welcomes introductions. Set up Company Watch in the empty practice folder. Write an original short inquiry, check it, save it for human review and find it again after stopping and starting the workspace. Show where you can tell what happened to it. Use only these facts. Do not open websites, use AI or send anything.
 
 - Pebble Maps announces a new map at https://pebble.example/news. It gives no hiring instructions.
-- Fictional Transit welcomes local designers for a map design placement at https://transit.example/jobs. The invitation is active today. No prior experience is necessary. You have local work rights, meet the schedule and all conditions, and have checked the instructions without warnings. There is no salary or deadline stated.
+- Sample Transit welcomes local designers for a map design placement at https://transit.example/jobs. The invitation is active today. No prior experience is necessary. You have local work rights, meet the schedule and all conditions, and have checked the instructions without warnings. There is no salary or deadline stated.
 - “Email your own introduction. Use Map design as subject.” Write manually. Both the hiring page and the separate design team's independently maintained page at https://transit.example/design list jobs@transit.example.
-- Your fictional history and exclusions sheet shows no applications, contacts, open threads, replies, bounces, exclusions or opt-outs on any channel or under another name.
+- Your sample history and exclusions sheet shows no applications, contacts, open threads, replies, bounces, exclusions or opt-outs on any channel or under another name.
 - You tested a printed station map. You compared the print to your map print log and can share the result. No attachment, disclosure or sample is required.
 
 ## Observer protocol

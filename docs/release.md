@@ -1,6 +1,6 @@
 # Release checks
 
-Keep a record of the commit, runtime, OS, browser builds, installer checksum and results. Recheck after a change to any relevant input. Use fictional data in fresh local folders. Keep test output, browser profiles, logs and binary builds out of Git.
+Keep a record of the commit, runtime, OS, browser builds, installer checksum and results. Recheck after a change to any relevant input. Use sample data in fresh local folders. Keep test output, browser profiles, logs and binary builds out of Git.
 
 ## Source and demo
 
@@ -16,7 +16,7 @@ npx playwright install chromium firefox webkit
 npx playwright test --browser=all
 ```
 
-3. Check that the developer story stops after prior contact and that the designer's message is fictional and unsent. Try both keyboard and pointer. Check focus, zoom, narrow layouts and error recovery. Verify that the practice build makes no private API calls. Only `dist/` is intended for static hosting. Never host `local-dist/`, the workspace server or any data directory.
+3. Check that the developer story stops after prior contact and that the designer's message is a sample and remains unsent. Try both keyboard and pointer. Check focus, zoom, narrow layouts and error recovery. Verify that the practice build makes no private API calls. Only `dist/` is intended for static hosting. Never host `local-dist/`, the workspace server or any data directory.
 4. Verify both GitHub Actions jobs on the exact candidate before merging. Check any approved hosted preview separately. A successful check on an older branch cannot establish a result for the candidate.
 
 ## Windows pilot
@@ -29,7 +29,7 @@ For a cross-version rehearsal, build the current installer first. Supply an olde
 npm run smoke:windows -- "C:\Testing\Previous\CompanyWatchSetup.exe" "<previous-sha256>"
 ```
 
-The exercise creates a fictional draft and backup with the older build. It upgrades, reopens the draft, records an opt-out and reinstalls the earlier binaries. Restoration uses a new folder and requires reconciliation against the newer original. Check that the opt-out survives. This only covers versions with compatible storage and recovery logic.
+The exercise creates a sample draft and backup with the older build. It upgrades, reopens the draft, records an opt-out and reinstalls the earlier binaries. Restoration uses a new folder and requires reconciliation against the newer original. Check that the opt-out survives. This only covers versions with compatible storage and recovery logic.
 
 Before distributing an installer, verify actual setup, Start menu, folder selection, session code, default browser, recovery and removal on a clean standard-user Windows machine. Complete the [participant and screen-reader checks](pilot.md). Decide on signing and review redistribution notices. Verify the final artifact after signing or any other binary change. Record limitations and support instructions alongside its checksum.
 

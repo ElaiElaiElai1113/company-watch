@@ -51,7 +51,7 @@ export async function inquiry(page: Page, code: string, returning: boolean) {
   }
   if (!returning) {
     await press(button("Add your first company"));
-    await type("Company name", "Fictional Transit");
+    await type("Company name", "Sample Transit");
     await type("Public page", "https://transit.example/jobs");
     await pick("What did you find?", "Invitation");
     await press(button("Save company"));
@@ -61,10 +61,10 @@ export async function inquiry(page: Page, code: string, returning: boolean) {
     await expect(label("Search employers")).toBeFocused();
   }
   await press(
-    page.getByRole("button", { name: /Fictional Transit.*Invitation/ }),
+    page.getByRole("button", { name: /Sample Transit.*Invitation/ }),
   );
   await expect(
-    page.getByRole("heading", { name: "Fictional Transit" }),
+    page.getByRole("heading", { name: "Sample Transit" }),
   ).toBeFocused();
   if (!returning) {
     await press(summary("Review evidence"));
@@ -105,7 +105,7 @@ export async function inquiry(page: Page, code: string, returning: boolean) {
       "No previous contact",
     );
     await type("Checked by", "Robin");
-    await type("Records checked", "Fictional history and exclusions sheet");
+    await type("Records checked", "Sample history and exclusions sheet");
     await press(label("I checked all channels"), "Space");
     await fit();
     await press(button("Save contact check"));

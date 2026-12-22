@@ -95,7 +95,7 @@ for (const width of [1360, 390, 320]) {
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
     async function capture(name: string) {
-      await expect(page.getByText("Fictional demo")).toBeVisible();
+      await expect(page.getByText("Interactive demo · Sample feed")).toBeVisible();
       await expect(
         page.locator("textarea, input, [contenteditable], form"),
       ).toHaveCount(0);
