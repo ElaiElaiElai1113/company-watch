@@ -83,7 +83,20 @@ type Review = {
   evidence: string;
   recorded: string;
 };
+const outreachSchema = z.strictObject({
+  company: name,
+  to: email,
+  subject: text,
+  source: link,
+  second: link,
+  grade: z.literal("A"),
+  dns: z.literal("mx"),
+  mailbox: z.literal("unknown"),
+  basis: z.enum(["separate_team", "separate_posting", "separate_channel"]),
+  issued: z.iso.date(),
+});
 const resultSchema = z.strictObject({
+  outreach: outreachSchema.optional(),
   digest: z.hash("sha256"),
   checked: z.iso.date(),
   checker: name,
@@ -478,6 +491,22 @@ export async function contactDecision(
       );
       if (found.length !== 1 || found[0].verdict !== "pass")
         reasons.push("One current passing route receipt is required.");
+      else if (checker === "outreach-v2" && r.channel === "Email") {
+        const proof = found[0].outreach;
+        if (
+          !proof ||
+          proof.company !== lead.company ||
+          proof.to !== r.destination ||
+          proof.subject !== r.subject ||
+          proof.source !== r.source ||
+          proof.second !== r.second ||
+          proof.issued > today ||
+          Date.parse(today) - Date.parse(proof.issued) > 30 * 86400000
+        )
+          reasons.push(
+            "Recheck the exact email route and provide current grade A hiring evidence.",
+          );
+      }
     }
   }
 

@@ -28,6 +28,17 @@ Place the following UTF-8 JSON files in the workspace folder. The examples use t
 ```
 
 Use **Recheck records** after updating these files. A saved decision is a snapshot. Any future preparation must call `contactDecision(tx, "check", { id, leadVersion, version }, context)` inside the write transaction, compare the saved route, exact subject and writing scope, and honor the fresh screening and contact verdicts.
+
+### Optional dated hiring evidence
+
+For a new connected workspace, set the contacts checker to **outreach-v2** to require stronger email evidence. Existing checker identifiers, form checklists and standalone workspaces stay unchanged. This is a persistent protected configuration. Keep your existing screening gate, reviewed history and exclusions in place.
+
+1. Save the official email route with a second independently maintained source. Copy its digest to the private [Developer Outreach Skills route record](https://github.com/ElaiElaiElai1113/developer-outreach-skills/blob/main/skills/contact-verification/references/checks.md) as **watch_digest**.
+2. Use the updated checker with history and DNS. Review both sources today and verify their independence, the employer's publication date, contact restrictions and exact purpose. The primary invitation must be at most 30 days old.
+3. Copy only the returned **watch_receipt** object into the private route-results.json array. Keep one current entry per digest. Remove superseded passes if a recheck holds or blocks. Preserve enduring restrictions in history. Recheck records in the app.
+
+An email pass must match the company, destination, subject and both URLs as well as the digest and check date. Grade A requires an independent basis, working domain routing and an explicitly unknown mailbox. A bare pass is insufficient. Receipts remain manual, unsigned observations. The app does not perform DNS or inbox checks. Reconcile the actual sending group separately before any authorized contact.
+
 ## Writing and outcomes
 
 After saving a route, open **Writing & outcomes**. Every local server start rotates the code in `private-session.txt`. Enter it here even in standalone mode. Connected workspaces already ask for the code when you open contact review. Only the local app has this panel.

@@ -178,6 +178,49 @@ test("dated checks survive replay, recheck evidence, files and lasting restricti
       assert.equal((await check()).status, "Hold");
     }
     await writeFile(results, JSON.stringify([receipt]));
+    ctx.settings = { connected: true, checker: "outreach-v2" };
+    const strict = await run("route", 4, { route, leadVersion: 3 });
+    const recheck = () => run("check", 5, { leadVersion: 3 });
+    const pass = {
+      ...receipt,
+      checker: "outreach-v2",
+      digest: strict.review!.digest,
+    };
+    const outreach = {
+      company: "Cedar",
+      to: route.destination,
+      subject: route.subject,
+      source,
+      second: route.second,
+      grade: "A",
+      dns: "mx",
+      mailbox: "unknown",
+      basis: "separate_team",
+      issued: checked,
+    };
+    await writeFile(results, JSON.stringify([pass]));
+    assert.equal((await recheck()).status, "Hold");
+    for (const changed of [
+      { company: "Birch" },
+      { to: "new@cedar.example" },
+      { subject: "New" },
+      { source: route.second },
+      { second: source },
+      { grade: "B" },
+      { dns: "timeout" },
+      { mailbox: "verified" },
+      { basis: "repeated_footer" },
+      { issued: "2000-01-01" },
+      { issued: "9999-01-01" },
+    ]) {
+      await writeFile(
+        results,
+        JSON.stringify([{ ...pass, outreach: { ...outreach, ...changed } }]),
+      );
+      assert.equal((await recheck()).status, "Hold");
+    }
+    await writeFile(results, JSON.stringify([{ ...pass, outreach }]));
+    assert.equal((await recheck()).status, "Manual draft");
     const item = {
       company: "Forest Kit Inc.",
       checked,
@@ -185,10 +228,10 @@ test("dated checks survive replay, recheck evidence, files and lasting restricti
       status: "Sent",
     };
     await writeFile(ledger, JSON.stringify([item]));
-    assert.equal((await check()).status, "Hold");
+    assert.equal((await recheck()).status, "Hold");
     const data = JSON.stringify([{ ...item, status: "Bounced" }]);
     await writeFile(ledger, data);
-    assert.equal((await check()).status, "Blocked");
+    assert.equal((await recheck()).status, "Blocked");
     assert.equal(await readFile(ledger, "utf8"), data);
     await writeFile(ledger, "[]");
     assert.equal(
@@ -199,7 +242,7 @@ test("dated checks survive replay, recheck evidence, files and lasting restricti
       id: b.id,
       stop: { checked, reference: "ref", status: "Opt-out" },
     });
-    assert.match((await check()).reasons.join(" "), /Opt-out/);
+    assert.match((await recheck()).reasons.join(" "), /Opt-out/);
   } finally {
     await db.close();
     await rm(dir, { recursive: true, force: true });

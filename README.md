@@ -62,7 +62,7 @@ A changed listing slug with the same Jobicy ID is treated as already saved. Sear
 
 On a vacancy or invitation, expand **Review evidence**. Record the original URL and short evidence for the role, date, location, requirements and pay. Only enter a base amount after verifying that it is guaranteed. Comparisons use 52 weeks or 12 months per year. Enter confirmed paid hours per week to compare hourly and non-hourly rates. Foreign rates require today's dated source and units of the source currency per unit of the workspace currency. Manual scores require fit evidence and use the weighted values printed on each decision. Same-employer groups stay together. An invitation never qualifies as a job. Exploratory means eligibility or pay is on hold. No decision grants contact permission.
 
-Use [local contact review and writing](docs/contact-review.md) to verify the destination, save unsent versions and record confirmed outcomes. This workflow never sends or schedules messages.
+For dated email evidence, enable the [optional outreach-v2 check](docs/contact-review.md#optional-dated-hiring-evidence). Use [local contact review and writing](docs/contact-review.md) to verify the destination, save unsent versions and record confirmed outcomes. This workflow never sends or schedules messages.
 
 Add an optional `screening` object to the private home’s `config.json` and restart. The following is a standalone example.
 
