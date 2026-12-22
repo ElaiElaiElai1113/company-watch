@@ -89,12 +89,57 @@ const outreachSchema = z.strictObject({
   subject: text,
   source: link,
   second: link,
-  grade: z.literal("A"),
+  grade: z.enum(["A+", "A", "B"]),
   dns: z.literal("mx"),
   mailbox: z.literal("unknown"),
   basis: z.enum(["separate_team", "separate_posting", "separate_channel"]),
-  issued: z.iso.date(),
+  active: z.boolean().optional(),
+  issued: z.iso.date().optional(),
+  posting_issued: z.iso.date().optional(),
+  manual_checked: z.iso.date().optional(),
+  role: name.optional(),
 });
+
+export function acceptsOutreach(
+  input: unknown,
+  r: Route,
+  company: string,
+  today: string,
+) {
+  const check = outreachSchema.safeParse(input);
+  if (!check.success) return false;
+  const proof = check.data;
+  if (
+    proof.company !== company ||
+    proof.to !== r.destination ||
+    proof.subject !== r.subject ||
+    proof.source !== r.source ||
+    proof.second !== r.second ||
+    proof.active === false
+  )
+    return false;
+  const date = proof.grade === "B" ? proof.posting_issued : proof.issued;
+  if (!date || date > today) return false;
+  const days = (Date.parse(today) - Date.parse(date)) / 86400000;
+  if (proof.grade === "B")
+    return (
+      days <= 60 &&
+      proof.active === true &&
+      proof.basis === "separate_posting" &&
+      !!proof.role &&
+      !proof.issued &&
+      proof.manual_checked === today &&
+      r.purpose === "Introductions"
+    );
+  // Existing current A receipts remain readable under the original 30-day policy.
+  return (
+    !proof.posting_issued &&
+    !proof.manual_checked &&
+    !proof.role &&
+    (days <= 30 || (proof.grade === "A" && days <= 60 && proof.active === true))
+  );
+}
+
 const resultSchema = z.strictObject({
   outreach: outreachSchema.optional(),
   digest: z.hash("sha256"),
@@ -492,19 +537,9 @@ export async function contactDecision(
       if (found.length !== 1 || found[0].verdict !== "pass")
         reasons.push("One current passing route receipt is required.");
       else if (checker === "outreach-v2" && r.channel === "Email") {
-        const proof = found[0].outreach;
-        if (
-          !proof ||
-          proof.company !== lead.company ||
-          proof.to !== r.destination ||
-          proof.subject !== r.subject ||
-          proof.source !== r.source ||
-          proof.second !== r.second ||
-          proof.issued > today ||
-          Date.parse(today) - Date.parse(proof.issued) > 30 * 86400000
-        )
+        if (!acceptsOutreach(found[0].outreach, r, lead.company, today))
           reasons.push(
-            "Recheck the exact email route and provide current grade A hiring evidence.",
+            "Check the exact route, hiring dates and any required manual review.",
           );
       }
     }

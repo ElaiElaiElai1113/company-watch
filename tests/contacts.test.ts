@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { manual } from "../server/leads.ts";
 import { openStore } from "../server/store.ts";
 import {
+  acceptsOutreach,
   restrictions,
   matches,
   type Route,
@@ -221,6 +222,36 @@ test("dated checks survive replay, recheck evidence, files and lasting restricti
     }
     await writeFile(results, JSON.stringify([{ ...pass, outreach }]));
     assert.equal((await recheck()).status, "Manual draft");
+    const ago = (days: number) =>
+      new Date(Date.parse(checked) - days * 86400000)
+        .toISOString()
+        .slice(0, 10);
+    for (const [change, status] of [
+      [{ grade: "A+", issued: ago(30) }, "Manual draft"],
+      [{ grade: "A+", issued: ago(31) }, "Hold"],
+      [{ issued: ago(60), active: true }, "Manual draft"],
+      [{ issued: ago(31) }, "Hold"],
+      [{ issued: ago(61), active: true }, "Hold"],
+      [{ issued: ago(12), active: false }, "Hold"],
+      [
+        {
+          grade: "B",
+          issued: undefined,
+          posting_issued: ago(4),
+          manual_checked: checked,
+          role: "QA",
+          active: true,
+        },
+        "Hold",
+      ],
+    ] as const) {
+      await writeFile(
+        results,
+        JSON.stringify([{ ...pass, outreach: { ...outreach, ...change } }]),
+      );
+      assert.equal((await recheck()).status, status);
+    }
+    await writeFile(results, JSON.stringify([{ ...pass, outreach }]));
     const item = {
       company: "Forest Kit Inc.",
       checked,
@@ -336,4 +367,36 @@ test("form hosts respect domain stops without joining shared tenants, and refusa
   } finally {
     await db.close();
   }
+});
+
+test("undated introductions need manual review and a separately dated vacancy", () => {
+  const item = {
+    company: "Cedar",
+    source,
+    second: route.second,
+    to: route.destination,
+    subject: route.subject,
+    grade: "B",
+    basis: "separate_posting",
+    dns: "mx",
+    mailbox: "unknown",
+    active: true,
+    posting_issued: checked,
+    manual_checked: checked,
+    role: "QA",
+  };
+  const intro: Route = { ...route, purpose: "Introductions" };
+  assert.ok(acceptsOutreach(item, intro, "Cedar", checked));
+  assert.ok(!acceptsOutreach(item, route, "Cedar", checked));
+  for (const change of [
+    { manual_checked: "2000-01-01" },
+    { issued: checked },
+    { posting_issued: "2001-01-01" },
+    { basis: "separate_team" },
+    { active: false },
+    { role: "" },
+  ])
+    assert.ok(
+      !acceptsOutreach({ ...item, ...change }, intro, "Cedar", checked),
+    );
 });
